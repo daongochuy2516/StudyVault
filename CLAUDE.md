@@ -9,6 +9,7 @@ Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học /
 - Cập nhật `HANDOFF.md` **ngay sau mỗi bước có ý nghĩa** (xong task, chốt quyết định, gặp bẫy, đổi kế hoạch), không đợi cuối phiên.
 - Ghi đè trạng thái cũ cho gọn; phải luôn đủ để một phiên mới không có lịch sử chat làm tiếp được.
 - File nằm trong `.gitignore`, không commit.
+- Viết **tiếng Anh, gọn** (chỉ AI đọc, tiết kiệm token). Đây là ngoại lệ duy nhất của luật "tài liệu viết tiếng Việt".
 
 ## Trạng thái
 
@@ -86,4 +87,4 @@ Bản đầy đủ: [11-conventions.md](docs/project/baseline/11-conventions.md)
 - Đổi định dạng SVQF / SVLF → tăng `version`, sửa `07-content-formats.md` và mẫu prompt cùng lúc.
 - Quyết định kiến trúc mới → thêm dòng `D-xx` vào [12-decisions.md](docs/project/baseline/12-decisions.md), không xoá dòng cũ.
 - Xong task → tích `☑` trong file phase.
-- Tài liệu viết tiếng Việt có dấu.
+- Tài liệu viết tiếng Việt có dấu (trừ `HANDOFF.md`: tiếng Anh).
