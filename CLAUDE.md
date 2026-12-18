@@ -2,9 +2,17 @@
 
 Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học / PDF / HTML / link, phân quyền theo không gian (`public` · `password` · `members` · `private`), nhập nội dung bằng prompt mẫu dán vào Claude. SPA React + Supabase, deploy Netlify, không có server riêng. Kiến trúc theo mẫu dự án shiftboard (`E:\Thinkwork\shiftscheduler`).
 
+## Bàn giao giữa các phiên: `HANDOFF.md`
+
+**Việc đầu tiên mỗi phiên: đọc `HANDOFF.md` ở thư mục gốc** (nếu có). File này chứa trạng thái hiện tại, việc đang dở, việc chủ dự án đang phải làm, bẫy đã gặp. Chủ dự án có thể hết hạn mức hoặc đổi tài khoản bất cứ lúc nào không báo trước, nên:
+
+- Cập nhật `HANDOFF.md` **ngay sau mỗi bước có ý nghĩa** (xong task, chốt quyết định, gặp bẫy, đổi kế hoạch), không đợi cuối phiên.
+- Ghi đè trạng thái cũ cho gọn; phải luôn đủ để một phiên mới không có lịch sử chat làm tiếp được.
+- File nằm trong `.gitignore`, không commit.
+
 ## Trạng thái
 
-Phase 0 (khởi tạo) đã có khung app. Việc tiếp theo: [Phase 1](docs/project/plan/phase-1-foundation.md). Tiến độ từng task nằm trong file phase.
+Phase 0 (khởi tạo) đã có khung app. Việc tiếp theo: [Phase 1](docs/project/plan/phase-1-foundation.md). Tiến độ từng task nằm trong file phase; trạng thái chi tiết trong `HANDOFF.md`.
 
 ## Lệnh
 
