@@ -1,0 +1,123 @@
+# 09 · Giao diện và trải nghiệm
+
+## 1. Nguyên tắc
+
+1. **Người học trước.** Đường từ link tới câu hỏi đầu tiên ≤ 2 lần bấm (không gian công khai) hoặc ≤ 3 (có mật khẩu).
+2. **Điện thoại trước.** Thiết kế ở 375px rồi mở rộng. Mốc `sm` = 640px giống shiftboard: dưới mốc có `BottomNav`, `Modal` thành bottom sheet, vùng chạm ≥ 44px. Sửa mobile không được đổi giao diện từ 640px trở lên.
+3. **Đọc là chính.** Bài học: chữ 16–18px, dòng ≤ 72 ký tự, tương phản AA ở cả hai theme.
+4. **Bàn phím đầy đủ** cho quiz (phím tắt như `trietgk1`) và cho admin (Ctrl K mở bảng lệnh).
+5. **Không bất ngờ.** Thao tác xoá / thay thế luôn hỏi xác nhận, nói rõ mất gì ("Sẽ xoá 312 câu của quiz này").
+6. **Kế thừa cái đã tốt.** Hai trang cũ đã giải nhiều chuyện nhỏ (chống nháy theme, trộn đáp án có khoá, tìm không dấu). Xem [14](14-legacy-reference.md) trước khi thiết kế lại.
+
+## 2. Bảng route
+
+| Route | Trang | Ai vào | Ghi chú |
+| --- | --- | --- | --- |
+| `/` | Trang chủ: lưới không gian `listed`, "Gần đây" | Mọi người | Thẻ có huy hiệu 🔓 công khai · 🔒 mật khẩu · 👤 tài khoản |
+| `/login` | Đăng nhập | Khách | `?next=` để quay lại; link "Có mã mời? Đăng ký" |
+| `/signup` | Đăng ký bằng mã mời | Khách | `?code=` điền sẵn mã; Turnstile; dòng "Admin xem được lịch sử làm bài của bạn" |
+| `/reset-password` | Đặt lại mật khẩu | | Link từ email |
+| `/account` | Tên hiển thị, đổi mật khẩu, theme | Tài khoản | |
+| `/me` | Tiến độ của tôi | Tài khoản | Phase 5 |
+| `/s/:spaceSlug` | Trang không gian hoặc trang khoá | Theo quyền | |
+| `/s/:spaceSlug/:itemSlug` | Trình xem mục | Theo quyền | Quiz có thêm `?view=setup\|play\|result\|answers` |
+| `/admin` | Tổng quan | Admin | Lazy chunk |
+| `/admin/spaces` | Danh sách không gian (cả nháp, riêng tư) | Admin | Lọc theo mức truy cập, trạng thái |
+| `/admin/spaces/new` | Tạo không gian | Admin | |
+| `/admin/spaces/:id` | Sửa không gian: tab **Thông tin · Mục · Truy cập · Nguy hiểm** | Admin | |
+| `/admin/items/:id` | Soạn mục (theo loại) | Admin | Quiz: tab **Câu hỏi · Phần · Cài đặt · Xuất** |
+| `/admin/import` | Wizard nhập bằng AI | Admin | `?item=` |
+| `/admin/users` | Người dùng | Admin | Cột "Đăng ký bằng mã" |
+| `/admin/users/:id` | Chi tiết người dùng: thông tin, khoá / đặt lại mật khẩu, tab **Tiến độ** (Phase 5) | Admin | |
+| `/admin/invites` | Mã mời: tạo, copy link, số lượt đã dùng, ai đã dùng, thu hồi | Admin | |
+| `/admin/settings` | Cài đặt site | Admin | |
+| `/help` | Hướng dẫn | Mọi người | Có mục riêng cho admin về nhập bằng AI |
+| `*` | 404 | | Không gian `private` cũng hiện 404 |
+
+## 3. Màn hình chính
+
+### 3.1 Trang chủ
+
+- Header: tên site, nút tìm (Phase 6), nút đăng nhập / avatar.
+- "Tiếp tục học": tối đa 3 mục mở gần nhất (localStorage; Phase 5 lấy từ server).
+- Lưới thẻ không gian: ảnh bìa (hoặc màu nhấn + icon), tiêu đề, mô tả 2 dòng, số mục, huy hiệu truy cập.
+- Rỗng: "Chưa có tài liệu công khai". Admin thấy thêm nút "Tạo không gian".
+
+### 3.2 Trang không gian
+
+- Bìa + tiêu đề + mô tả Markdown.
+- Danh sách mục theo `group_label`, mỗi mục: icon loại (quiz/bài học/PDF/HTML/link), tiêu đề, tóm tắt, chỉ số (số câu / phút đọc / số trang), tiến độ của tôi (nếu có).
+- Admin: nút "Sửa", thêm mục nhanh, mục nháp hiện mờ có nhãn "Nháp".
+
+### 3.3 Trang khoá
+
+- Tiêu đề, mô tả, ảnh bìa (luôn công khai).
+- `password`: ô mật khẩu + nút Mở. Sai: rung nhẹ + "Mật khẩu không đúng". Quá số lần: "Thử lại sau 15 phút". Nếu `members_skip_password`: dòng "Có tài khoản? Đăng nhập".
+- `members`: "Tài liệu này dành cho thành viên" + nút Đăng nhập (`?next=` về đây).
+- Widget Turnstile hiện kín đáo, chỉ khi cần tạo phiên ẩn danh.
+
+### 3.4 Quiz
+
+Bốn màn hình như `trietgk1`, giữ cùng bố cục để người quen không phải học lại:
+
+1. **Thiết lập**: ① Chọn phần (chip, chọn nhiều) · ② Chế độ (Luyện tập / Thi thử, thẻ lớn) · ③ Tuỳ chỉnh (số câu, khoảng câu, thời gian, trộn câu, trộn đáp án) · nút **Bắt đầu →**. Có lối tắt "Làm lại N câu sai" nếu có câu sai.
+2. **Làm bài**: thanh trên (thoát, tiến độ, đồng hồ, ⚑ đánh dấu); đề; phương án dạng thẻ bấm (đánh chữ A–D); điều hướng ← →; ngăn "Danh sách câu" (lưới số, mobile là bottom sheet); dòng phím tắt (ẩn trên mobile).
+3. **Kết quả**: 4 ô số (Đúng / Sai / Bỏ trống / Thời gian), vòng phần trăm, nút Làm lại câu sai · Làm lại đề này · Về không gian; "Xem lại đáp án" có lọc.
+4. **Kho đáp án**: 3 chế độ (Đầy đủ / Chỉ đáp án đúng / Thẻ), ô tìm không dấu, nhảy câu Ctrl K.
+
+Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tập) hoặc ở màn xem lại (thi thử); hiển thị Markdown/KaTeX/ảnh trong đề.
+
+### 3.5 Bài học
+
+- Desktop: mục lục cố định bên trái, nội dung giữa, công cụ phải (cỡ chữ, theme, tìm).
+- Mobile: mục lục trong bottom sheet (nút nổi), thanh tiến độ đọc mảnh trên cùng.
+- Nhớ vị trí theo heading gần nhất. Mở lại thì hỏi "Đọc tiếp từ *Câu 3*?".
+
+### 3.6 PDF
+
+Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh thu nhỏ), trang `x / n`, phóng to/thu nhỏ/vừa khung, tìm, toàn màn hình, tải về (nếu cho phép). Mobile: vuốt dọc, chụm để phóng.
+
+### 3.7 Admin: soạn quiz
+
+- Cột trái: danh sách phần (kéo thả, đổi tên, thêm).
+- Giữa: danh sách câu của phần, ô tìm, lọc (loại, thẻ, ⚠️ có cờ), chọn nhiều để chuyển phần / xoá / gắn thẻ.
+- Phải (hoặc modal trên mobile): trình soạn câu: đề (CodeMirror Markdown + xem trước), phương án (kéo thả, đánh dấu đúng bằng ô tích/radio theo loại), giải thích, thẻ, độ khó, nguồn, khoá thứ tự.
+- Nút lớn **Nhập bằng AI** ở đầu trang.
+
+### 3.8 Admin: wizard nhập bằng AI
+
+Thanh bước 1–7 (xem [08](08-ai-import-assistant.md)). Bước 3 là quan trọng nhất về trải nghiệm: nút Copy to, đổi thành "Đã copy ✓", hướng dẫn ngắn có ảnh minh hoạ cách đính kèm file trong Claude.
+
+## 4. Hệ thống thành phần
+
+Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
+
+| Thành phần | Luật |
+| --- | --- |
+| `Modal` | Mọi hộp thoại. Mobile thành bottom sheet. Hiệu ứng ra/vào bằng CSS + `useExitAnimation` |
+| `Select`, `Checkbox`, `Radio`, `Switch` | Không dùng control gốc của trình duyệt cho các loại này |
+| `Toast` qua `useNotify()` | Kết quả của mọi thao tác ghi. Lỗi giữ form mở; thành công đóng form |
+| `Tooltip` qua `data-tooltip` | Không dùng thuộc tính `title` |
+| `Markdown` | Một component duy nhất render Markdown, cấu hình plugin ở một chỗ |
+| `EmptyState`, `LoadError`, `PageSkeleton` | Trang nào cũng có ba trạng thái: đang tải, lỗi, rỗng |
+| `ConfirmDialog` | Xác nhận thao tác nguy hiểm; hành động không hoàn tác được thì bắt gõ lại tên |
+| `CommandPalette` (Ctrl K) | Admin: nhảy tới không gian / mục; quiz: nhảy tới câu |
+
+## 5. Theme và màu
+
+- Biến màu Tailwind định nghĩa lại dưới `[data-theme='dark']` trong `index.css`. **Không** rải `dark:` trong component (luật shiftboard).
+- Bảng màu nhấn cố định (`PALETTE` ở `lib/colors.ts`): indigo, emerald, rose, amber, sky, violet, teal, orange. Class viết nguyên chuỗi, không ghép `bg-${x}-500`.
+- Script chống nháy `public/theme-init.js`, nạp đồng bộ trong `<head>` của `index.html`, đọc `localStorage['sv.theme']` trước khi React chạy. Là file ngoài chứ không inline vì CSP chặn script inline.
+- Màu đúng / sai trong quiz phải phân biệt được cả khi mù màu: kèm icon ✓ / ✗, không chỉ dựa vào xanh/đỏ.
+
+## 6. Chữ và ngôn ngữ
+
+- MVP chỉ tiếng Việt, nhưng mọi chuỗi qua `t()` ngay từ đầu. Từ điển `vi` là nguồn của `TranslationKey`. Thêm `en` ở Phase 6 không phải sửa component.
+- Font: system stack (`"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`) như `nmthck1`, hiển thị tiếng Việt tốt, không tải font ngoài. KaTeX dùng font riêng của nó (tải lười).
+- Văn phong: ngắn, thân thiện, xưng "bạn". Nút là động từ ("Bắt đầu", "Lưu", "Mở khoá").
+
+## 7. Trợ năng
+
+- Đạt WCAG 2.1 AA: tương phản, focus thấy rõ (`:focus-visible`), điều hướng bằng bàn phím mọi nơi.
+- Quiz: phương án là `role="radio"` / `checkbox` trong `radiogroup`, đọc được bằng trình đọc màn hình; đồng hồ đếm ngược có `aria-live="polite"` báo mỗi 5 phút và lúc còn 1 phút.
+- Tôn trọng `prefers-reduced-motion`.

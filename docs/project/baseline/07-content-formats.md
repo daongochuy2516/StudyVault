@@ -1,0 +1,269 @@
+# 07 · Định dạng nội dung
+
+Hai định dạng trao đổi chính:
+
+- **SVQF** (*StudyVault Quiz Format*): JSON cho quiz.
+- **SVLF** (*StudyVault Lesson Format*): Markdown có front matter cho bài học.
+
+Cả hai được thiết kế để **Claude viết ra đúng dễ dàng** (khoá dễ đọc, đáp án bằng chữ cái thay vì chỉ số 0-based, ít lồng nhau) và để **web kiểm tra chặt** bằng zod. Schema zod ở `src/formats/` là nguồn sự thật. File này mô tả bằng lời và ví dụ. Prompt mẫu ở [08](08-ai-import-assistant.md) chép lại phần đặc tả rút gọn từ đây, nên **đổi định dạng thì phải tăng `version` và sửa prompt cùng lúc**.
+
+## 1. SVQF v1
+
+### 1.1 Ví dụ
+
+```json
+{
+  "format": "studyvault.quiz",
+  "version": 1,
+  "title": "Triết học Mác – Lênin · Giữa kỳ 1",
+  "language": "vi",
+  "sections": [
+    {
+      "key": "p1",
+      "title": "Phần 1",
+      "description": "Bài tập hỏi đáp Phần 1",
+      "questions": [
+        {
+          "n": 1,
+          "stem": "Hình thức tồn tại của vật chất là gì?",
+          "options": ["Không gian, thời gian", "Vận động, phát triển", "Nguyên nhân, kết quả", "Linh hồn, ý niệm"],
+          "answer": "A",
+          "explanation": "Vận động là **phương thức** tồn tại; không gian và thời gian là **hình thức** tồn tại.",
+          "source": "Đề cương tr. 3"
+        },
+        {
+          "n": 2,
+          "type": "multiple",
+          "stem": "Những phạm trù nào thuộc cặp phạm trù của phép biện chứng duy vật?",
+          "options": ["Cái chung – cái riêng", "Vật chất – ý thức", "Nguyên nhân – kết quả", "Tồn tại – tư duy"],
+          "answer": ["A", "C"]
+        },
+        {
+          "n": 3,
+          "type": "true_false",
+          "stem": "Ý thức có trước, vật chất có sau là quan điểm duy vật.",
+          "answer": false
+        },
+        {
+          "n": 4,
+          "stem": "Điều kiện ra đời của triết học?",
+          "options": ["Nguồn gốc nhận thức", "Nguồn gốc xã hội", "Cả A và B", "Không có đáp án đúng"],
+          "answer": "C",
+          "lockOptions": true,
+          "confidence": "low",
+          "note": "Tài liệu không ghi đáp án câu này, đáp án do AI suy luận."
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 1.2 Trường cấp gốc
+
+| Trường | Bắt buộc | Kiểu | Ghi chú |
+| --- | --- | --- | --- |
+| `format` | ✅ | `"studyvault.quiz"` | |
+| `version` | ✅ | `1` | |
+| `title` | | string | Gợi ý tên quiz khi tạo mới |
+| `language` | | string, mặc định `"vi"` | |
+| `sections` | ✅ | mảng ≥ 1 | |
+
+### 1.3 Phần (`sections[]`)
+
+| Trường | Bắt buộc | Kiểu | Ghi chú |
+| --- | --- | --- | --- |
+| `key` | | string `^[a-z0-9_-]{1,32}$` | Khoá ổn định. Không có thì sinh từ `title`. Hai lần dán cùng `key` thì **gộp** vào cùng một phần (để chia lô) |
+| `title` | ✅ | string | |
+| `description` | | string | |
+| `questions` | ✅ | mảng ≥ 1 | |
+
+### 1.4 Câu hỏi (`questions[]`)
+
+| Trường | Bắt buộc | Kiểu | Ghi chú |
+| --- | --- | --- | --- |
+| `n` | | số nguyên ≥ 1 | Số câu theo tài liệu gốc. Không có thì đánh số tiếp theo |
+| `type` | | `"single"` (mặc định) · `"multiple"` · `"true_false"` · `"short_text"` | |
+| `stem` | ✅ | string Markdown, ≤ 5000 ký tự | Công thức `$...$`, code fence, ảnh `asset:` |
+| `options` | ✅ trừ `true_false`, `short_text` | mảng string 2–10 phần tử | **Không** ghi tiền tố "A.", "B." trong nội dung |
+| `answer` | ✅ | xem bảng dưới | |
+| `explanation` | | string Markdown | |
+| `lockOptions` | | boolean | Không trộn phương án. Bật khi có phương án kiểu "Cả A và B", "Tất cả đều đúng", "Không có đáp án nào đúng" |
+| `tags` | | string[] | Ví dụ `["chương 2", "phép biện chứng"]` |
+| `difficulty` | | 1 · 2 · 3 | Dễ · vừa · khó |
+| `source` | | string | Vị trí trong tài liệu |
+| `confidence` | | `"high"` (mặc định) · `"low"` | `low` = AI không chắc (tài liệu thiếu đáp án, đề mờ). Web gắn cờ `ai_unsure` để admin duyệt |
+| `note` | | string | Ghi chú cho admin, không hiện cho người học |
+
+**Đáp án theo loại:**
+
+| `type` | `answer` | Ví dụ |
+| --- | --- | --- |
+| `single` | một chữ cái | `"B"` |
+| `multiple` | mảng chữ cái, ≥ 1, không trùng | `["A", "C"]` |
+| `true_false` | boolean | `true` |
+| `short_text` | mảng string các đáp án chấp nhận | `["Hồ Chí Minh", "Nguyễn Ái Quốc"]` |
+
+Chữ cái `A`…`J` ứng với phương án thứ 1…10. Khi lưu, web đổi phương án thành `[{ id: "a", md }, …]` và đáp án thành id tương ứng ([06](06-data-model.md)).
+
+### 1.5 Kiểm tra
+
+**Lỗi (chặn lưu):**
+
+| Mã | Điều kiện |
+| --- | --- |
+| `E_JSON` | Không bóc được JSON hợp lệ (đã thử cả JSON5) |
+| `E_FORMAT` | Thiếu / sai `format`, `version` |
+| `E_REQUIRED` | Thiếu trường bắt buộc |
+| `E_OPTIONS_COUNT` | Số phương án ngoài 2–10 với `single` / `multiple` |
+| `E_ANSWER_RANGE` | Chữ cái đáp án vượt số phương án |
+| `E_ANSWER_TYPE` | Kiểu `answer` không khớp `type` |
+| `E_EMPTY` | Đề hoặc phương án rỗng sau khi bỏ khoảng trắng |
+| `E_LIMIT` | > 2000 câu trong một lần nhập, hoặc vượt độ dài |
+
+**Cảnh báo (cho lưu, hiện để duyệt):**
+
+| Mã | Điều kiện |
+| --- | --- |
+| `W_DUP_STEM` | Đề trùng với câu khác (trong lần dán hoặc trong quiz có sẵn), so sau khi bỏ dấu, viết thường, gộp khoảng trắng |
+| `W_DUP_OPTION` | Hai phương án giống nhau trong một câu |
+| `W_NUMBER_GAP` | Số `n` nhảy cóc hoặc trùng trong một phần |
+| `W_PREFIX` | Phương án bắt đầu bằng "A.", "B)", … (web đề nghị bỏ tự động) |
+| `W_LOW_CONFIDENCE` | `confidence: "low"` |
+| `W_LOCK_SUGGEST` | Có phương án kiểu "tất cả / cả A và B" mà chưa bật `lockOptions` (đề nghị bật) |
+| `W_MISSING_ASSET` | Có `asset:` chưa có trong không gian |
+| `W_ANSWER_SKEW` | Đáp án dồn về một chữ cái > 60% (dấu hiệu AI sinh lệch) |
+
+Mỗi lỗi/cảnh báo có **đường dẫn**: `sections[0].questions[12].answer`, hiển thị thành "Phần 1 · Câu 13 · Đáp án".
+
+### 1.6 Bóc JSON từ văn bản dán vào
+
+`src/formats/extractJson.ts`, theo thứ tự:
+
+1. Nếu có khối ```` ```json ```` (hoặc ```` ``` ````): lấy **tất cả** các khối, mỗi khối là một lô.
+2. Không có khối: tìm `{` đầu tiên tới `}` khớp cuối cùng.
+3. `JSON.parse`. Lỗi thì thử `JSON5.parse` (chịu dấu phẩy thừa, chú thích, nháy đơn).
+4. Vẫn lỗi: báo `E_JSON` kèm dòng/cột và 2 dòng xung quanh.
+5. Nhiều lô: gộp theo `sections[].key` (hoặc `title`), nối câu theo thứ tự.
+
+Chuẩn hoá trước khi kiểm tra: bỏ khoảng trắng đầu/cuối, đổi `\r\n` thành `\n`, chuẩn hoá Unicode NFC (tiếng Việt dán từ PDF hay bị dạng NFD).
+
+### 1.7 Chuyển từ dữ liệu cũ `window.QUIZ_DATA`
+
+Dữ liệu `trietgk1-assets/data.js`:
+
+```js
+window.QUIZ_DATA = { banks: [ { id, name, desc, qs: [ { n, q, o: [..], a: 0, k?: 1 } ] } ] }
+```
+
+| Cũ | SVQF |
+| --- | --- |
+| `banks[].id` | `sections[].key` |
+| `banks[].name` | `sections[].title` |
+| `banks[].desc` | `sections[].description` |
+| `qs[].n` | `n` |
+| `qs[].q` | `stem` |
+| `qs[].o` | `options` |
+| `qs[].a` (0-based) | `answer` = chữ cái `"ABCDEFGHIJ"[a]` |
+| `qs[].k` truthy | `lockOptions: true` |
+
+`src/formats/legacyQuizData.ts` nhận cả nội dung file `.js` (bỏ tiền tố `window.QUIZ_DATA=` và dấu `;` cuối) lẫn JSON thuần.
+
+## 2. SVLF v1 (bài học)
+
+### 2.1 Ví dụ
+
+````markdown
+---
+format: studyvault.lesson
+version: 1
+title: Giải đề thi mẫu số 1 · Nhập môn tin học
+summary: Lời giải chi tiết 5 câu, có lưu đồ và code C.
+tags: [đề thi mẫu, lưu đồ]
+---
+
+## Câu 1. Đổi hệ cơ số
+
+Đổi $45_{10}$ sang hệ nhị phân:
+
+$$45 = 32 + 8 + 4 + 1 = 101101_2$$
+
+> [!TIP]
+> Chia liên tiếp cho 2, đọc số dư từ dưới lên.
+
+## Câu 2. Lưu đồ tính tổng
+
+```mermaid
+flowchart TD
+  A([Bắt đầu]) --> B[/Nhập n/]
+  B --> C[S = 0, i = 1]
+  C --> D{i <= n?}
+  D -- Đúng --> E[S = S + i; i = i + 1] --> D
+  D -- Sai --> F[/In S/] --> G([Kết thúc])
+```
+
+```c
+int sum(int n) {
+    int s = 0;
+    for (int i = 1; i <= n; i++) s += i;
+    return s;
+}
+```
+
+![Hình 1: Sơ đồ khối máy tính](asset:so-do-khoi.png)
+
+<details>
+<summary>Xem đáp án gợi ý</summary>
+
+Đáp án là **15** khi n = 5.
+
+</details>
+
+<!-- pagebreak -->
+
+## Câu 3. …
+````
+
+### 2.2 Front matter
+
+| Trường | Bắt buộc | Ghi chú |
+| --- | --- | --- |
+| `format` | ✅ | `studyvault.lesson` |
+| `version` | ✅ | `1` |
+| `title` | ✅ | Thành `items.title` |
+| `summary` | | Thành `items.summary` |
+| `tags` | | |
+| `layout` | | `flow` (mặc định) · `paged` |
+
+### 2.3 Cú pháp được hỗ trợ
+
+| Cú pháp | Hiển thị bằng |
+| --- | --- |
+| GFM: heading, danh sách, bảng, danh sách việc, gạch ngang, link tự động, chú thích cuối | remark-gfm |
+| `$…$`, `$$…$$` | remark-math + rehype-katex |
+| Code fence có tên ngôn ngữ | Shiki, nút copy |
+| ```` ```mermaid ```` | Mermaid (tải lười) |
+| `> [!NOTE]` `> [!TIP]` `> [!IMPORTANT]` `> [!WARNING]` `> [!CAUTION]` | Callout kiểu GitHub |
+| `<details><summary>` | Khối gập (thẻ được phép trong sanitize) |
+| `![alt](asset:ten.png)` | Ảnh trong Storage, đổi sang signed URL |
+| `<!-- pagebreak -->` | Ngắt trang ở chế độ `paged` / khi in |
+| HTML khác | **Bị lọc bỏ** (rehype-sanitize), trừ `details`, `summary`, `kbd`, `sub`, `sup`, `mark`, `br` |
+
+Heading cấp 2 (`##`) là mục chính của mục lục; cấp 3 là mục con. Không dùng `#` trong thân bài (tiêu đề lấy từ front matter).
+
+### 2.4 Kiểm tra
+
+- Lỗi: thiếu front matter / `format` / `title`; YAML hỏng.
+- Cảnh báo: có `# ` trong thân bài; `asset:` chưa upload (`W_MISSING_ASSET`, liệt kê để upload ngay trong wizard); khối Mermaid không dựng được (thử dựng trong lúc xem trước); code fence không có tên ngôn ngữ; HTML sẽ bị lọc.
+
+## 3. Phiên bản định dạng
+
+- `version` là số nguyên. Thêm trường **tuỳ chọn** thì giữ nguyên version. Đổi nghĩa / bỏ / bắt buộc thêm trường thì tăng version.
+- Parser hỗ trợ mọi version cũ (nâng cấp tuần tự `v1 → v2 → …`), xuất luôn ra version mới nhất.
+- Mẫu prompt ghi rõ version nó sinh ra. Đổi định dạng mà quên sửa prompt sẽ bị test bắt: test chạy schema zod trên ví dụ chép trong mỗi mẫu prompt.
+
+## 4. Để sau (backlog)
+
+- Định dạng văn bản thuần kiểu Aiken/GIFT (`*B.` đánh dấu đáp án đúng) cho ai không muốn JSON.
+- Nhập CSV/Excel (cột: phần, số, đề, A, B, C, D, đáp án, giải thích).
+- Xuất SCORM / Quizlet.
