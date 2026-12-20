@@ -64,7 +64,7 @@ Giống shiftboard: file SQL đánh số, chạy tay trong SQL Editor.
 ```
 nhánh feat/... → viết supabase/migrations/NNN_ten.sql + test pgTAP
   → push: CI dựng Supabase local, áp mọi file theo thứ tự, chạy test:db + e2e
-  → CI xanh → sao lưu prod (`sudo ~/backup.sh` trên VPS)
+  → CI xanh → sao lưu prod (`sudo /home/ubuntu/workspace/studyvault/backup.sh` trên VPS)
   → mở SQL Editor của Studio prod (đường hầm SSH), dán và chạy NNN_ten.sql
   → gen:types (nếu kiểu đổi thì commit) → cập nhật bảng file trong supabase/README.md
   → gộp PR → Netlify deploy frontend
@@ -77,12 +77,13 @@ nhánh feat/... → viết supabase/migrations/NNN_ten.sql + test pgTAP
 
 ### 3.3 Edge Functions
 
-Mã nguồn trong repo ở `supabase/functions/<tên>/`. Deploy = chép thư mục vào `~/supabase-project/volumes/functions/<tên>/` trên VPS (`scp -r`) rồi `sh run.sh restart functions`. Bí mật thêm: khai báo biến trong khối `functions.environment` của lớp phủ StudyVault, đặt giá trị trong `.env`, rồi `sh run.sh recreate functions`. Ghi lệnh vào `supabase/README.md` khi làm Phase 1.
+Mã nguồn trong repo ở `supabase/functions/<tên>/`. Deploy = chép thư mục vào `~/workspace/studyvault/supabase-project/volumes/functions/<tên>/` trên VPS (`scp -r`) rồi `sh run.sh restart functions`. Bí mật thêm: khai báo biến trong khối `functions.environment` của lớp phủ StudyVault, đặt giá trị trong `.env`, rồi `sh run.sh recreate functions`. Ghi lệnh vào `supabase/README.md` khi làm Phase 1.
 
 ## 4. VPS và Supabase self-host
 
 Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải tự vận hành:
 
+- **Mọi thứ của dự án trên VPS nằm trong `~/workspace/studyvault/`** (quy ước của VPS), không để ở thẳng `~`. Bản sao lưu ở `/var/backups/studyvault` (dữ liệu, không phải mã).
 - **Ghim tag** `self-hosted/v*`. Nâng cấp theo `supabase/README.md` §7, luôn sao lưu trước. Không tự đổi tag image trong compose.
 - **Cập nhật bảo mật Ubuntu** định kỳ (`sudo apt update && sudo apt upgrade`, hoặc bật `unattended-upgrades`).
 - **Cổng**: chỉ SSH mở ra ngoài. Cổng 8000 / 5432 / 6543 của Supabase chỉ mở trên `127.0.0.1` (lớp phủ StudyVault); API ra ngoài qua Cloudflare Tunnel.
