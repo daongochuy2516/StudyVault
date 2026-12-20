@@ -10,7 +10,7 @@
 | Ẩn danh (`anonymous`) | `auth.uid()` có, `(auth.jwt() ->> 'is_anonymous')::boolean = true` | Tạo bằng `signInAnonymously()` **chỉ khi** khách mở khoá không gian có mật khẩu. Không có dòng `profiles`. |
 | Thành viên (`member`) | Đã đăng nhập, không ẩn danh, `profiles.role = 'member'`, `profiles.disabled = false` | Có tài khoản theo hai đường: admin tạo, hoặc tự đăng ký bằng **mã mời** (mục 6.1). |
 | Biên tập viên (`editor`, Phase 6) | `profiles.role = 'editor'` | |
-| Admin (`admin`) | `profiles.role = 'admin'` | Phong bằng tay trong SQL Editor. Không có đường nào trong app để tự phong (giống shiftboard). |
+| Admin (`admin`) | `profiles.role = 'admin'` | Phong bằng SQL trực tiếp trên DB (`npm run db -- sql`, D-27). Không có đường nào trong app để tự phong (giống shiftboard). |
 
 Hàm trợ giúp (đều `stable`, `security definer`, `set search_path = ''`):
 

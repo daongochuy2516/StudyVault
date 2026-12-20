@@ -53,27 +53,27 @@ Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env
 
 - Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **tắt** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=true`, D-21); mật khẩu ≥ 8; Captcha Turnstile bật khi frontend đã gửi token (Phase 1).
 - SMTP: để giá trị giả ở MVP. Khi cần xác nhận email / tự đặt lại mật khẩu thì điền `SMTP_*` thật rồi mới bật.
-- `SITE_URL` = URL Netlify; `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault.netlify.app/**`).
+- `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**`, `https://studyvault.netlify.app/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault.netlify.app/**`).
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
 - Storage: hai bucket theo [04 §5](../baseline/04-access-control.md#5-storage) (tạo bằng file migration, không bấm tay).
 
-### 3.2 Quy trình migration (D-17)
+### 3.2 Quy trình migration (D-17, D-27)
 
-Giống shiftboard: file SQL đánh số, chạy tay trong SQL Editor.
+File SQL đánh số như shiftboard; Claude tự chạy lên prod qua SSH bằng `npm run db` (`scripts/db.mjs`, role `postgres`).
 
 ```
 nhánh feat/... → viết supabase/migrations/NNN_ten.sql + test pgTAP
   → push: CI dựng Supabase local, áp mọi file theo thứ tự, chạy test:db + e2e
-  → CI xanh → sao lưu prod (`sudo /home/ubuntu/workspace/studyvault/backup.sh` trên VPS)
-  → mở SQL Editor của Studio prod (đường hầm SSH), dán và chạy NNN_ten.sql
+  → CI xanh → npm run db -- migrate (tự chạy backup.sh trên VPS, rồi chạy từng file còn chờ, mỗi file một transaction)
   → gen:types (nếu kiểu đổi thì commit) → cập nhật bảng file trong supabase/README.md
   → gộp PR → Netlify deploy frontend
 ```
 
 - Chạy SQL **trước** khi gộp PR cần nó. Vì vậy migration phải **tương thích ngược** với frontend đang chạy: thêm cột trước, dùng cột sau; xoá cột ở migration sau, khi frontend đã thôi dùng.
 - Deploy Preview dùng chung prod: thử giao diện thì thao tác trong một không gian `private` riêng.
-- Đừng dùng `supabase db push` vào prod: bảng lịch sử migration của CLI sẽ lệch với những file đã chạy tay.
-- PR có file SQL mới phải ghi rõ trong mô tả: "Cần chạy `NNN_ten.sql` trong SQL Editor".
+- Đừng dùng `supabase db push` vào prod: bảng lịch sử migration của CLI sẽ lệch với `public.app_migrations`.
+- PR có file SQL mới ghi rõ trong mô tả: đã chạy `NNN_ten.sql` lên prod chưa.
+- Lệnh SQL phá dữ liệu (xoá / sửa hàng loạt, `drop`, `truncate`) phải hỏi chủ dự án trước, kể cả khi chạy qua `npm run db -- sql`.
 
 ### 3.3 Edge Functions
 
@@ -86,8 +86,8 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 - **Mọi thứ của dự án trên VPS nằm trong `~/workspace/studyvault/`** (quy ước của VPS), không để ở thẳng `~`. Bản sao lưu ở `/var/backups/studyvault` (dữ liệu, không phải mã).
 - **Ghim tag** `self-hosted/v*`. Nâng cấp theo `supabase/README.md` §7, luôn sao lưu trước. Không tự đổi tag image trong compose.
 - **Cập nhật bảo mật Ubuntu** định kỳ (`sudo apt update && sudo apt upgrade`, hoặc bật `unattended-upgrades`).
-- **Cổng**: chỉ SSH mở ra ngoài. Cổng 8000 / 5432 / 6543 của Supabase chỉ mở trên `127.0.0.1` (lớp phủ StudyVault); API ra ngoài qua Cloudflare Tunnel.
-- **Studio**: không bao giờ cho qua tunnel; chỉ vào bằng `ssh -L`.
+- **Cổng**: chỉ SSH mở ra ngoài. Cổng 8000 / 8001 / 8100 / 5432 / 6543 chỉ mở trên `127.0.0.1` (lớp phủ StudyVault). Tunnel chỉ trỏ vào edge-gw: `stvapi` → 8001 (lọc đường dẫn API), `stvstudio` → 8100 (D-26). **Không bao giờ** trỏ tunnel vào 8000.
+- **Studio**: qua Cloudflare Access tại `stvstudio.daongochuy.qzz.io` (chỉ email chủ dự án, edge-gw kiểm JWT rồi gắn basic auth). Dự phòng: `ssh -L 8000:127.0.0.1:8000` + basic auth.
 
 ## 5. Sao lưu và khôi phục
 
@@ -102,7 +102,7 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 
 ## 6. Theo dõi
 
-- VPS: `df -h` (ổ đĩa), `docker compose ps` (dịch vụ healthy), `sh run.sh logs <dịch vụ>`; Studio (qua `ssh -L`) cho số người dùng Auth, dung lượng bảng.
+- VPS: `df -h` (ổ đĩa), `docker compose ps` (dịch vụ healthy), `sh run.sh logs <dịch vụ>`; Studio cho số người dùng Auth, dung lượng bảng.
 - Netlify: log build, băng thông.
 - Lỗi phía client: MVP chỉ `console.error` + toast. Cân nhắc Sentry gói miễn phí ở Phase 6 (ghi vào /help nếu dùng).
 - Báo động đơn giản: GitHub Action theo lịch gọi `GET https://stvapi.daongochuy.qzz.io/auth/v1/health`, lỗi thì mở issue (phát hiện VPS / tunnel sập). Ổ đĩa > 80%: cron trên VPS ghi log (Phase 6).
@@ -115,7 +115,7 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 | Migration lỗi ở prod | Không sửa file cũ. Viết file sửa mới; nếu hỏng dữ liệu thì khôi phục từ bản sao lưu chạy ngay trước đó |
 | Lộ publishable key | Không sao (vốn công khai); RLS là hàng rào |
 | Lộ `service_role` / secret key | `sh utils/rotate-new-api-keys.sh --update-env` → `sh run.sh recreate`; cập nhật publishable key mới lên Netlify nếu đổi; kiểm log |
-| Quên mật khẩu admin duy nhất | Studio (qua `ssh -L`) → Authentication → Users → đặt mật khẩu mới |
+| Quên mật khẩu admin duy nhất | Studio → Authentication → Users → đặt mật khẩu mới |
 | Bị spam đăng ký | Cài đặt → tắt `signup_enabled`; thu hồi mã bị lộ; khoá các tài khoản lạ |
 | Cài lại từ đầu (VPS hỏng, chuyển VPS) | Làm theo `supabase/README.md`, rồi nạp bản sao lưu dữ liệu |
 | Ổ đĩa VPS gần đầy | Tìm file lớn / mồ côi (job dọn), nén PDF, xoá bản nháp cũ, xoá bản sao lưu cũ, `docker image prune` |

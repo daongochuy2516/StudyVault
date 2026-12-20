@@ -21,7 +21,7 @@
 | P1-05 | Trang tài khoản | Đổi tên hiển thị, đổi mật khẩu, theme | ☐ |
 | P1-06 | Edge Function `admin-users` | `list`, `create` (email, tên, mật khẩu tạm, vai trò; đặt `app_metadata.provisioned_by = 'admin'`, `email_confirm: true`), `update` (vai trò, khoá/mở = ban + `disabled`), `reset-password`, `delete`. Kiểm JWT người gọi là admin | ☐ |
 | P1-07 | Trang `/admin/users` | Bảng người dùng, tạo, đổi vai trò, khoá, xoá (gõ lại email để xác nhận) | ☐ |
-| P1-08 | Phong admin đầu tiên | Ghi vào `supabase/README.md`: trong SQL Editor tạo một mã mời 1 lượt → tự đăng ký ở `/signup` → `update public.profiles set role = 'admin' where email = '...'`. Lưu ý: nút **Add user** trong Dashboard không đặt `provisioned_by` nên trigger sẽ từ chối; tạo tài khoản luôn qua `/admin/users` hoặc mã mời | ☐ |
+| P1-08 | Phong admin đầu tiên | Ghi vào `supabase/README.md`: bằng `npm run db -- sql` tạo một mã mời 1 lượt → tự đăng ký ở `/signup` → `update public.profiles set role = 'admin' where email = '...'`. Lưu ý: nút **Add user** trong Dashboard không đặt `provisioned_by` nên trigger sẽ từ chối; tạo tài khoản luôn qua `/admin/users` hoặc mã mời | ☐ |
 
 ### B. Không gian và mục
 

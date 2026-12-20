@@ -40,7 +40,7 @@ Phase 0 ─► Phase 1 ─┬─► Phase 2 ─► Phase 3 ─┐
 1. **Phân quyền trước, tính năng sau.** Phase 1 không đóng khi pgTAP chưa phủ hết ma trận ở [04](../baseline/04-access-control.md). Mọi bảng thêm ở phase sau phải đi kèm test quyền.
 2. **Lát cắt dọc.** Mỗi task giao được từ SQL tới giao diện, có thể demo, thay vì làm xong cả backend rồi mới làm frontend.
 3. **Dữ liệu thật sớm.** Từ Phase 2 dùng ngay 1149 câu của `trietgk1` để thử hiệu năng và giao diện.
-4. **Deploy liên tục.** Mỗi PR có Deploy Preview (trỏ chính prod, D-19). `main` luôn deploy được. Migration chạy tay trong SQL Editor trước khi gộp (D-17).
+4. **Deploy liên tục.** Mỗi PR có Deploy Preview (trỏ chính prod, D-19). `main` luôn deploy được. Migration chạy lên prod bằng `npm run db -- migrate` trước khi gộp (D-17, D-27).
 5. **Tài liệu đi cùng code.** Task xong thì tích ở file phase. Đổi quyết định thì thêm dòng `D-xx`.
 
 ## 4. Theo dõi
@@ -55,7 +55,7 @@ Phase 0 ─► Phase 1 ─┬─► Phase 2 ─► Phase 3 ─┐
 | File | Nội dung |
 | --- | --- |
 | [testing-strategy.md](testing-strategy.md) | Kim tự tháp test, pgTAP cho RLS, Vitest, Playwright, kiểm tay |
-| [deployment-and-ops.md](deployment-and-ops.md) | Netlify, Supabase (một project), quy trình migration SQL Editor, CI, sao lưu, giữ project không bị dừng |
+| [deployment-and-ops.md](deployment-and-ops.md) | Netlify, Supabase (một project), quy trình migration (`npm run db`), CI, sao lưu, giữ project không bị dừng |
 | [legacy-migration.md](legacy-migration.md) | Kế hoạch chuyển `trietgk1`, `nmthck1` và các trang cũ |
 | [backlog.md](backlog.md) | Ý tưởng chưa xếp lịch |
 | [risks.md](risks.md) | Rủi ro và phương án |

@@ -39,9 +39,9 @@ Trước khi báo xong một việc: `build` + `lint` + `test` xanh; đụng t�
 
 ### Migration
 
-- Migration là file đánh số `supabase/migrations/NNN_ten.sql`, chạy tay trong SQL Editor (D-17). Không sửa file đã chạy, đổi gì cũng viết file mới. Viết để chạy lại được khi rẻ.
-- Viết xong migration: CI xanh (pgTAP trên DB local) → sao lưu → chạy trong SQL Editor của prod → `gen:types` → `build` → cập nhật bảng file trong `supabase/README.md`.
-- Ghi rõ trong PR: "Cần chạy `NNN_ten.sql` trong SQL Editor", và đã chạy chưa. Không dùng `supabase db push` vào prod.
+- Migration là file đánh số `supabase/migrations/NNN_ten.sql` (D-17; tên chữ thường không dấu, không trùng số), Claude tự chạy lên prod bằng `npm run db -- migrate` (D-27). Không tự viết `begin` / `commit` trong file (migrate tự bọc transaction), không dùng `concurrently` trong migration. Không sửa file đã chạy, đổi gì cũng viết file mới. Viết để chạy lại được khi rẻ.
+- Viết xong migration: CI xanh (pgTAP trên DB local) → `npm run db -- migrate` (tự sao lưu rồi chạy) → `gen:types` → `build` → cập nhật bảng file trong `supabase/README.md`.
+- Ghi rõ trong PR: file `NNN_ten.sql` đã chạy lên prod chưa (`npm run db -- status`). Không dùng `supabase db push` vào prod. Lệnh SQL phá dữ liệu (xoá / sửa hàng loạt, `drop`, `truncate`) phải hỏi chủ dự án trước.
 
 ### Định dạng nội dung
 

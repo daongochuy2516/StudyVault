@@ -27,6 +27,7 @@ npm test             # vitest (src/**/*.test.ts[x])
 npm run test:e2e     # playwright, chạy trên bản build (vite preview :4173)
 npm run test:db      # pgTAP, cần Supabase local: npx supabase db start (cần Docker; CI tự chạy)
 npm run gen:types    # sinh src/lib/database.types.ts từ prod qua SSH vào VPS (SUPABASE_SSH trong .env.local)
+npm run db -- status # migration nào đã chạy ở prod; `migrate` = sao lưu rồi chạy file còn chờ; `sql "..."` / `sql -` (stdin) = chạy SQL
 ```
 
 Trước khi báo xong: `build` + `lint` + `test` xanh; đụng SQL thì thêm test pgTAP (chạy trong CI nếu máy không có Docker); đụng giao diện thì chạy app thật, thử ở 375px và cả hai theme.
@@ -40,7 +41,7 @@ Trước khi báo xong: `build` + `lint` + `test` xanh; đụng SQL thì thêm t
 | `src/theme/` | `theme.ts` (khớp với `public/theme-init.js`), `ThemeProvider`, `useTheme` |
 | `src/i18n/` | `vi.ts` là nguồn của `TranslationKey`; `t(key, params)` |
 | `src/features/*` | Trang theo tính năng; `src/components/` thành phần dùng chung |
-| `supabase/migrations/` | `NNN_ten.sql`, chạy tay trong SQL Editor của Studio prod ([supabase/README.md](supabase/README.md)) |
+| `supabase/migrations/` | `NNN_ten.sql`: Claude tự chạy lên prod bằng `npm run db -- migrate` (D-27); file là bản tham chiếu để cài lại từ đầu ([supabase/README.md](supabase/README.md)) |
 | `supabase/tests/` | pgTAP; `000_smoke` kiểm mọi bảng bật RLS, mọi hàm security definer có `search_path`, mọi view `security_invoker` |
 
 Cây provider: `ThemeProvider → QueryClientProvider → RouterProvider` (AuthProvider thêm ở Phase 1). Thiết kế đầy đủ ở [docs/](docs/README.md).
@@ -68,9 +69,10 @@ Bản đầy đủ: [11-conventions.md](docs/project/baseline/11-conventions.md)
 - Chỉ publishable key trong biến `VITE_*`. `service_role` chỉ ở Edge Function.
 - Đăng ký chỉ bằng mã mời, kiểm trong trigger `handle_new_user` (D-18). Không đọc vai trò từ `user_metadata`; đừng tắt "Allow new users to sign up" (hỏng đăng nhập ẩn danh).
 
-**Migration** (D-17, D-19)
+**Migration và thao tác DB** (D-17, D-19, D-27)
 
-- File `supabase/migrations/NNN_ten.sql`, người dùng chạy tay trong SQL Editor (Studio) của bản prod duy nhất. Viết xong phải **nói rõ cần chạy file nào**.
+- File `supabase/migrations/NNN_ten.sql`. Claude **tự chạy** lên bản prod duy nhất bằng `npm run db -- migrate` (tự sao lưu trước, mỗi file một transaction) khi CI pgTAP đã xanh, rồi `npm run gen:types`. Báo lại đã chạy file nào. File trong repo là bản tham chiếu để cài lại từ đầu.
+- Thao tác dữ liệu (phong admin, sửa dòng) cũng qua `npm run db -- sql`. Lệnh phá dữ liệu (xoá / sửa hàng loạt, `drop`, `truncate`) phải hỏi chủ dự án trước.
 - Không sửa file đã chạy. Cuối file luôn `insert into public.app_migrations (id) values ('NNN_ten') on conflict (id) do nothing;`. Thêm dòng vào bảng file trong `supabase/README.md`.
 - Tương thích ngược với frontend đang chạy (Deploy Preview cũng dùng prod). Không dùng `supabase db push` vào prod.
 

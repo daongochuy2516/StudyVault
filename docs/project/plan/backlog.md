@@ -17,6 +17,5 @@
 | Gợi ý thẻ / độ khó bằng AI | Đỡ công gắn thẻ | Có thể làm luôn trong mẫu prompt |
 | Import từ Google Drive / OneDrive | Tài liệu đã nằm sẵn trên cloud | OAuth, phức tạp |
 | Ứng dụng mobile gốc | | PWA (Phase 6) có lẽ là đủ |
-| Tên miền riêng | Dễ nhớ, chuyên nghiệp | Q-04 |
 | Chế độ "học theo lộ trình" (mở khoá bài sau khi đạt điểm bài trước) | Khoá học có thứ tự | Cần tiến độ server (Phase 5) |
 | Ghi âm / video bài giảng | Một số môn cần | Storage tốn dung lượng; nhúng YouTube / Drive qua mục `link` trước |

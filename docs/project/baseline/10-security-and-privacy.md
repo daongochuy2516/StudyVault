@@ -54,7 +54,7 @@ Phân quyền chi tiết ở [04-access-control.md](04-access-control.md). File 
 - `.env*` (trừ `.env.example`) nằm trong `.gitignore` ngay từ commit đầu.
 - Biến `VITE_*` coi như công khai.
 - Khoá Claude API (Phase 7) đặt bằng `supabase secrets set ANTHROPIC_API_KEY=...`, không bao giờ trong repo hay Netlify.
-- Supabase Auth (self-host: biến trong `.env` / lớp phủ, xem `supabase/README.md` §3): **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; cần cho đăng nhập ẩn danh và đăng ký bằng mã mời; trigger mới là hàng rào, D-18); tắt xác nhận email ở MVP (D-21); mật khẩu tối thiểu 8 ký tự; bật Turnstile. Studio, Postgres không lộ ra Internet (chỉ `127.0.0.1` + đường hầm SSH, D-24).
+- Supabase Auth (self-host: biến trong `.env` / lớp phủ, xem `supabase/README.md` §3): **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; cần cho đăng nhập ẩn danh và đăng ký bằng mã mời; trigger mới là hàng rào, D-18); tắt xác nhận email ở MVP (D-21); mật khẩu tối thiểu 8 ký tự; bật Turnstile. Postgres không lộ ra Internet (chỉ `127.0.0.1` + đường hầm SSH, D-24). Studio chỉ vào qua Cloudflare Access (`stvstudio`, JWT kiểm ở cả cloudflared lẫn edge-gw) hoặc đường hầm SSH + basic auth (D-26). cloudflared không bao giờ trỏ vào `127.0.0.1:8000`.
 
 ## 4. Quyền riêng tư
 

@@ -39,7 +39,7 @@ Không có server riêng. Giống shiftboard: **SPA React + Supabase**. Mọi lu
 | Ngày giờ | date-fns 4 | |
 | Lint / format | oxlint + Prettier | |
 | Test | Vitest (hàm thuần), pgTAP qua `supabase test db` (RLS), Playwright (smoke e2e) | Shiftboard không có test tự động; ở đây có, vì phân quyền là cốt lõi. pgTAP và e2e chạy trên Supabase local (Docker) trong CI, máy dev không bắt buộc có Docker |
-| Migration | File SQL đánh số `supabase/migrations/NNN_ten.sql`, **chạy tay trong SQL Editor** theo `supabase/README.md` | Giống shiftboard (D-17). CLI chỉ dùng trong CI để dựng DB local từ cùng các file |
+| Migration | File SQL đánh số `supabase/migrations/NNN_ten.sql`, chạy lên prod bằng `npm run db -- migrate` (SSH vào VPS, D-27) | File đánh số giống shiftboard (D-17). CLI chỉ dùng trong CI để dựng DB local từ cùng các file |
 | Deploy | Netlify (build `npm run build`, publish `dist`) | Deploy preview cho mỗi PR |
 
 Phiên bản cụ thể sẽ chốt khi khởi tạo repo (Phase 0) và ghi vào `package.json`.
@@ -59,7 +59,7 @@ StudyVault/
 ├─ supabase/
 │  ├─ config.jsonc           cấu hình Supabase local (CLI 3), chỉ dùng cho CI
 │  ├─ README.md              hướng dẫn dựng Supabase self-host trên VPS: chạy file nào, bật gì, phong admin
-│  ├─ migrations/            001_init.sql, 002_spaces.sql, ... (chạy lần lượt trong SQL Editor)
+│  ├─ migrations/            001_init.sql, 002_spaces.sql, ... (npm run db -- migrate chạy lần lượt)
 │  ├─ tests/                 *.test.sql (pgTAP)
 │  ├─ seed.sql               dữ liệu mẫu cho DB local trong CI (không chạy ở prod)
 │  └─ functions/
@@ -179,7 +179,7 @@ Câu hỏi được tham chiếu bằng `question.id` (uuid) cộng số thứ t
 | preview | project **prod** | Netlify Deploy Preview của PR | Xem thử giao diện trước khi gộp. Ghi ở đây là ghi vào dữ liệu thật |
 | production | project **prod** | Netlify site chính, nhánh `main` | Người dùng thật |
 
-Chỉ có một project Supabase (D-19), nên migration phải tương thích ngược với frontend đang chạy và được chạy trong SQL Editor **trước** khi gộp PR cần nó.
+Chỉ có một project Supabase (D-19), nên migration phải tương thích ngược với frontend đang chạy và được chạy lên prod (`npm run db -- migrate`) **trước** khi gộp PR cần nó.
 
 Biến môi trường (Netlify + `.env.local`):
 

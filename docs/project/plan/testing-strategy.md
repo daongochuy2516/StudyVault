@@ -9,7 +9,7 @@ Shiftboard không có test tự động, chỉ dựa vào `build` + `lint` + ch�
 | Kiểu | `tsc -b` (trong `npm run build`) | Lệch kiểu với DB (`database.types.ts`), với schema zod | Mỗi PR |
 | Lint | oxlint | Lỗi thường gặp, hook React | Mỗi PR |
 | Đơn vị | Vitest | `formats/*` (SVQF, SVLF, legacy, extractJson), `engine/*`, `lib/text.ts`, `ai/templates/*`, `buildFixPrompt` | Mỗi PR |
-| Database | pgTAP (`supabase test db`) | **RLS toàn bộ ma trận quyền**, RPC, trigger, ràng buộc | Mỗi PR (CI chạy `supabase start`, tự áp `supabase/migrations/NNN_*.sql` theo thứ tự, giống thứ tự chạy tay ở prod) |
+| Database | pgTAP (`supabase test db`) | **RLS toàn bộ ma trận quyền**, RPC, trigger, ràng buộc | Mỗi PR (CI chạy `supabase start`, tự áp `supabase/migrations/NNN_*.sql` theo thứ tự, giống thứ tự `npm run db -- migrate` chạy ở prod) |
 | Component | Vitest + Testing Library | Thành phần có logic: trình soạn câu, bảng kiểm tra của wizard, trang khoá | Mỗi PR |
 | E2E smoke | Playwright (Chromium, viewport 375 và 1280) | Các luồng chính, trên Supabase local + `vite preview` trong CI | Mỗi PR vào `main` |
 | Tay | Checklist | Cảm giác trên điện thoại thật, AI thật | Cuối mỗi phase |
