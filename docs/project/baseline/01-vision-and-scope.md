@@ -58,7 +58,7 @@ Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc t
 
 | Ràng buộc | Hệ quả |
 | --- | --- |
-| Gói miễn phí Supabase | 500 MB database, 1 GB Storage, file tối đa 50 MB, project tạm dừng sau 7 ngày không ai dùng. PDF nặng phải nén; cần ping giữ project sống hoặc chấp nhận lần đầu chậm ([deployment](../plan/deployment-and-ops.md)). |
+| Supabase self-host trên một VPS (D-24) | Tự lo sao lưu, cập nhật, theo dõi; VPS sập là web sập. File tối đa 50 MB, dung lượng theo ổ đĩa VPS ([deployment](../plan/deployment-and-ops.md)). |
 | Netlify chỉ phục vụ file tĩnh | Mọi logic có quyền nằm ở Postgres (RLS, RPC `security definer`) hoặc Edge Function của Supabase. Không có Node server. |
 | Mọi biến `VITE_*` lộ ra trình duyệt | Chỉ dùng publishable/anon key. `service_role` chỉ nằm trong Edge Function. |
 | Một người phát triển chính | Ưu tiên ít thành phần, dùng thư viện có sẵn thay vì tự viết (khác shiftboard ở vài chỗ, xem [12-decisions.md](12-decisions.md)). |

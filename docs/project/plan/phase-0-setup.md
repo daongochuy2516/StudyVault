@@ -1,6 +1,6 @@
 # Phase 0 · Khởi tạo
 
-**Mục tiêu:** có repo chạy được, CI, một project Supabase (D-19) và site Netlify tự deploy, để từ Phase 1 chỉ còn viết tính năng.
+**Mục tiêu:** có repo chạy được, CI, một bản Supabase prod (D-19, self-host theo D-24) và site Netlify tự deploy, để từ Phase 1 chỉ còn viết tính năng.
 
 **Đầu vào:** baseline đã duyệt (ít nhất D-01…D-03, D-17, D-19). Câu hỏi mở đã trả lời hết.
 
@@ -14,9 +14,9 @@
 | P0-04 | Thư viện nền | react-router 7 (không lên 8, D-22), @tanstack/react-query 5, @supabase/supabase-js 2, zod 4, lucide-react, date-fns 4 | ☑ |
 | P0-05 | Công cụ chất lượng | oxlint, Prettier, Vitest (+ @testing-library/react), Playwright; script `npm run lint/test/test:e2e` | ☑ |
 | P0-06 | Supabase CLI (chỉ cho CI và sinh kiểu) | `supabase init` để có `config.toml`; kiểm `supabase start` nhận file tên `001_init.sql` trong `supabase/migrations/` (nếu không nhận thì ghi vào D-17 và đổi cách đặt tên trước khi có file thứ hai). Máy dev không bắt buộc có Docker | ☑ CLI 3 tạo `config.jsonc` thay cho `config.toml`. CI đã xác nhận tên `001_init.sql` được nhận |
-| P0-07 | Tạo project Supabase | Một project `studyvault`, region Singapore. Ghi URL, publishable key, mật khẩu DB vào trình quản lý mật khẩu | ☐ Chờ chủ dự án tạo project |
-| P0-08 | Migration đầu tiên + pgTAP | `supabase/migrations/001_init.sql` (bật extension `pgcrypto`, `pg_cron`), chạy trong SQL Editor của prod; `supabase/tests/000_smoke.test.sql`; script `test:db`, `gen:types` (`--project-id`) | ◐ Đã viết `001_init.sql` + 2 file pgTAP. Còn: chạy 001 trong SQL Editor của prod, `gen:types` |
-| P0-08b | `supabase/README.md` | Hướng dẫn cài từ đầu cho người sau: tạo project → chạy lần lượt `migrations/NNN_*.sql` trong SQL Editor → cấu hình Auth (mục 3.1 của [deployment-and-ops](deployment-and-ops.md)) → deploy Edge Function → phong admin bằng SQL → biến môi trường Netlify. Bảng "file nào làm gì" cập nhật mỗi khi thêm migration | ☑ |
+| P0-07 | Dựng Supabase | ~~Project cloud `studyvault`, region Singapore~~ → self-host trên VPS (D-24) theo `supabase/README.md` §1: Docker Compose, lớp phủ StudyVault, Cloudflare Tunnel `stvapi.daongochuy.qzz.io`, cron sao lưu. Ghi mật khẩu, publishable key vào trình quản lý mật khẩu | ☐ Chờ chủ dự án dựng trên VPS |
+| P0-08 | Migration đầu tiên + pgTAP | `supabase/migrations/001_init.sql` (bật extension `pgcrypto`, `pg_cron`), chạy trong SQL Editor của prod; `supabase/tests/000_smoke.test.sql`; script `test:db`, `gen:types` (qua SSH, D-24) | ◐ Đã viết `001_init.sql` + 2 file pgTAP. Còn: chạy 001 trong SQL Editor của prod, `gen:types` |
+| P0-08b | `supabase/README.md` | Hướng dẫn cài từ đầu cho người sau (viết lại cho self-host theo D-24): dựng Supabase → chạy lần lượt `migrations/NNN_*.sql` trong SQL Editor → cấu hình Auth (mục 3.1 của [deployment-and-ops](deployment-and-ops.md)) → deploy Edge Function → phong admin bằng SQL → biến môi trường Netlify. Bảng "file nào làm gì" cập nhật mỗi khi thêm migration | ☑ |
 | P0-09 | Khung app | `lib/supabase.ts`, `QueryClientProvider`, router với `/`, `/login`, 404; `AppLayout` tối giản; `i18n/vi.ts` + `t()`; `ThemeProvider` | ☑ |
 | P0-10 | Netlify | Nối repo; build `npm run build`, publish `dist`; `netlify.toml` (header bảo mật ở [10](../baseline/10-security-and-privacy.md), SPA redirect `/* /index.html 200`); biến môi trường (prod và Deploy Preview cùng trỏ một project) | ◐ Đã có `netlify.toml`. Còn: nối repo trên Netlify, đặt biến môi trường |
 | P0-11 | CI (GitHub Actions) | Trên PR: `npm ci` → `lint` → `build` → `test` → quét bí mật trong `dist/` bằng `npm run check:secrets` (tìm `sb_secret_` + chuỗi khoá và JWT có `role = service_role`; grep chữ thường sẽ báo nhầm vì supabase-js có sẵn chuỗi `sb_secret_`). `test:db` chạy với `supabase db start` trong CI | ☑ Cả 3 job xanh từ commit `5a4cbb8` |
@@ -35,8 +35,8 @@
 - [ ] `npm run dev` mở trang khung có header, chuyển sáng/tối không nháy.
 - [ ] `npm run build`, `lint`, `test`, `test:db` xanh ở máy và trên CI.
 - [ ] Push lên `main` → Netlify deploy prod. Mở PR → có Deploy Preview.
-- [ ] `src/lib/database.types.ts` sinh được từ project prod.
-- [ ] Người khác làm theo `supabase/README.md` dựng được DB giống hệt trên một project trống.
+- [ ] `src/lib/database.types.ts` sinh được từ bản prod.
+- [ ] Người khác làm theo `supabase/README.md` dựng được DB giống hệt trên một VPS trống.
 - [ ] Không có bí mật nào trong repo.
 
 ## Bàn giao

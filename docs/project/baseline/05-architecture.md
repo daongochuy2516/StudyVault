@@ -58,7 +58,7 @@ StudyVault/
 ├─ scripts/gen-types.mjs     sinh database.types.ts từ prod
 ├─ supabase/
 │  ├─ config.jsonc           cấu hình Supabase local (CLI 3), chỉ dùng cho CI
-│  ├─ README.md              hướng dẫn cài từ đầu trên Supabase cloud: chạy file nào, bật gì, phong admin
+│  ├─ README.md              hướng dẫn dựng Supabase self-host trên VPS: chạy file nào, bật gì, phong admin
 │  ├─ migrations/            001_init.sql, 002_spaces.sql, ... (chạy lần lượt trong SQL Editor)
 │  ├─ tests/                 *.test.sql (pgTAP)
 │  ├─ seed.sql               dữ liệu mẫu cho DB local trong CI (không chạy ở prod)

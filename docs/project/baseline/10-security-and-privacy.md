@@ -35,15 +35,16 @@ Phân quyền chi tiết ở [04-access-control.md](04-access-control.md). File 
       default-src 'self';
       script-src 'self' https://challenges.cloudflare.com;
       style-src 'self' 'unsafe-inline';
-      img-src 'self' data: blob: https://*.supabase.co;
+      img-src 'self' data: blob: https://stvapi.daongochuy.qzz.io;
       font-src 'self' data:;
-      connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+      connect-src 'self' https://stvapi.daongochuy.qzz.io wss://stvapi.daongochuy.qzz.io;
       frame-src 'self' https://challenges.cloudflare.com blob:;
       worker-src 'self' blob:;
       object-src 'none'; base-uri 'self'; form-action 'self'
     """
 ```
 
+- `img-src` / `connect-src` ghi đúng tên miền API của Supabase self-host (D-24). Đổi tên miền thì sửa cả hai.
 - `style-src 'unsafe-inline'` cần cho KaTeX / Mermaid. Chấp nhận.
 - iframe của mục `html` nạp bằng `srcdoc` hoặc `blob:` đều **thừa hưởng CSP của trang cha**, nên trang cũ có script inline sẽ bị chặn. Không nới CSP của app để chiều trang cũ. Thay vào đó, iframe trỏ tới một **origin riêng** (site Netlify thứ hai, chỉ có trang loader, CSP riêng cho phép inline), vẫn `sandbox` không `allow-same-origin`. Thử ở P4-17 (rủi ro R-05 trong [risks](../plan/risks.md)).
 - Sửa CSP thì chạy lại smoke e2e (KaTeX, Mermaid, pdf.js worker, Turnstile, iframe HTML).
@@ -53,7 +54,7 @@ Phân quyền chi tiết ở [04-access-control.md](04-access-control.md). File 
 - `.env*` (trừ `.env.example`) nằm trong `.gitignore` ngay từ commit đầu.
 - Biến `VITE_*` coi như công khai.
 - Khoá Claude API (Phase 7) đặt bằng `supabase secrets set ANTHROPIC_API_KEY=...`, không bao giờ trong repo hay Netlify.
-- Supabase Auth: **giữ bật** "Allow new users to sign up" (cần cho đăng nhập ẩn danh và đăng ký bằng mã mời; trigger mới là hàng rào, D-18); tắt xác nhận email ở MVP (D-21); mật khẩu tối thiểu 8 ký tự; bật Turnstile; bật "leaked password protection" nếu gói cho phép.
+- Supabase Auth (self-host: biến trong `.env` / lớp phủ, xem `supabase/README.md` §3): **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; cần cho đăng nhập ẩn danh và đăng ký bằng mã mời; trigger mới là hàng rào, D-18); tắt xác nhận email ở MVP (D-21); mật khẩu tối thiểu 8 ký tự; bật Turnstile. Studio, Postgres không lộ ra Internet (chỉ `127.0.0.1` + đường hầm SSH, D-24).
 
 ## 4. Quyền riêng tư
 
@@ -62,7 +63,7 @@ Dữ liệu cá nhân lưu:
 | Dữ liệu | Ở đâu | Ai xem |
 | --- | --- | --- |
 | Email, tên hiển thị | `auth.users`, `profiles` | Chính người đó, admin |
-| Phiên ẩn danh (không có thông tin cá nhân) | `auth.users` | Admin (qua dashboard Supabase) |
+| Phiên ẩn danh (không có thông tin cá nhân) | `auth.users` | Admin (qua Studio) |
 | Lịch sử mở khoá | `space_grants`, `unlock_attempts` | Admin |
 | Mã mời đã dùng | `invite_redemptions` | Admin |
 | Lượt làm bài, câu sai, tiến độ đọc (Phase 5) | `attempts`, `question_stats`, `lesson_progress` | Chính người đó **và admin, theo từng người** (D-20). Ghi rõ trên trang đăng ký, `/me` và /help |

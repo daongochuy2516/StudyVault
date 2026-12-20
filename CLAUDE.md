@@ -1,6 +1,6 @@
 # StudyVault
 
-Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học / PDF / HTML / link, phân quyền theo không gian (`public` · `password` · `members` · `private`), nhập nội dung bằng prompt mẫu dán vào Claude. SPA React + Supabase, deploy Netlify, không có server riêng. Kiến trúc theo mẫu dự án shiftboard (`E:\Thinkwork\shiftscheduler`).
+Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học / PDF / HTML / link, phân quyền theo không gian (`public` · `password` · `members` · `private`), nhập nội dung bằng prompt mẫu dán vào Claude. SPA React + Supabase self-host trên VPS (D-24), deploy Netlify. Kiến trúc theo mẫu dự án shiftboard (`E:\Thinkwork\shiftscheduler`).
 
 ## Bàn giao giữa các phiên: `HANDOFF.md`
 
@@ -26,7 +26,7 @@ npm run format       # prettier --write (format:check trong CI)
 npm test             # vitest (src/**/*.test.ts[x])
 npm run test:e2e     # playwright, chạy trên bản build (vite preview :4173)
 npm run test:db      # pgTAP, cần Supabase local: npx supabase db start (cần Docker; CI tự chạy)
-npm run gen:types    # sinh src/lib/database.types.ts từ prod (SUPABASE_PROJECT_ID + SUPABASE_ACCESS_TOKEN trong .env.local)
+npm run gen:types    # sinh src/lib/database.types.ts từ prod qua SSH vào VPS (SUPABASE_SSH trong .env.local)
 ```
 
 Trước khi báo xong: `build` + `lint` + `test` xanh; đụng SQL thì thêm test pgTAP (chạy trong CI nếu máy không có Docker); đụng giao diện thì chạy app thật, thử ở 375px và cả hai theme.
@@ -40,7 +40,7 @@ Trước khi báo xong: `build` + `lint` + `test` xanh; đụng SQL thì thêm t
 | `src/theme/` | `theme.ts` (khớp với `public/theme-init.js`), `ThemeProvider`, `useTheme` |
 | `src/i18n/` | `vi.ts` là nguồn của `TranslationKey`; `t(key, params)` |
 | `src/features/*` | Trang theo tính năng; `src/components/` thành phần dùng chung |
-| `supabase/migrations/` | `NNN_ten.sql`, chạy tay trong SQL Editor của prod ([supabase/README.md](supabase/README.md)) |
+| `supabase/migrations/` | `NNN_ten.sql`, chạy tay trong SQL Editor của Studio prod ([supabase/README.md](supabase/README.md)) |
 | `supabase/tests/` | pgTAP; `000_smoke` kiểm mọi bảng bật RLS, mọi hàm security definer có `search_path`, mọi view `security_invoker` |
 
 Cây provider: `ThemeProvider → QueryClientProvider → RouterProvider` (AuthProvider thêm ở Phase 1). Thiết kế đầy đủ ở [docs/](docs/README.md).
@@ -70,7 +70,7 @@ Bản đầy đủ: [11-conventions.md](docs/project/baseline/11-conventions.md)
 
 **Migration** (D-17, D-19)
 
-- File `supabase/migrations/NNN_ten.sql`, người dùng chạy tay trong SQL Editor của project prod duy nhất. Viết xong phải **nói rõ cần chạy file nào**.
+- File `supabase/migrations/NNN_ten.sql`, người dùng chạy tay trong SQL Editor (Studio) của bản prod duy nhất. Viết xong phải **nói rõ cần chạy file nào**.
 - Không sửa file đã chạy. Cuối file luôn `insert into public.app_migrations (id) values ('NNN_ten') on conflict (id) do nothing;`. Thêm dòng vào bảng file trong `supabase/README.md`.
 - Tương thích ngược với frontend đang chạy (Deploy Preview cũng dùng prod). Không dùng `supabase db push` vào prod.
 

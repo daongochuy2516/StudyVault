@@ -299,10 +299,10 @@ Như `action_logs` của shiftboard: chỉ trigger ghi, không có policy ghi ch
 
 Theo D-17 (giống shiftboard):
 
-- File trong `supabase/migrations/` đánh số ba chữ số: `001_init.sql`, `002_spaces.sql`, … Người cài lại chạy lần lượt từng file trong **SQL Editor** của Supabase cloud theo `supabase/README.md` (viết ở Phase 0). Tên kiểu `NNN_ten.sql` cũng hợp lệ với Supabase CLI, nên CI dựng DB local từ đúng các file này.
+- File trong `supabase/migrations/` đánh số ba chữ số: `001_init.sql`, `002_spaces.sql`, … Người cài lại chạy lần lượt từng file trong **SQL Editor** của Studio (Supabase self-host, D-24) theo `supabase/README.md` (viết ở Phase 0). Tên kiểu `NNN_ten.sql` cũng hợp lệ với Supabase CLI, nên CI dựng DB local từ đúng các file này.
 - Đầu mỗi file ghi chú: làm gì, cần file nào chạy trước, chạy lại có an toàn không.
 - Viết để **chạy lại được** khi không tốn công: `create table if not exists`, `create or replace function`, `drop policy if exists … ; create policy …`, `insert … on conflict do nothing`.
 - **Không sửa file đã chạy ở prod.** Đổi hàm thì viết file mới `create or replace`. Viết xong phải nói rõ cần chạy file nào.
 - Prod là nơi duy nhất (D-19), Deploy Preview cũng dùng nó: migration phải **tương thích ngược** với frontend đang chạy (thêm trước, dùng sau, xoá ở file sau cùng).
-- Sau mỗi migration: `supabase gen types typescript --project-id <ref> > src/lib/database.types.ts` (cần `SUPABASE_ACCESS_TOKEN`), rồi `npm run build` để bắt lệch kiểu.
+- Sau mỗi migration: `npm run gen:types` (SSH vào VPS, gọi trình sinh kiểu của `supabase-meta`, cần `SUPABASE_SSH`), rồi `npm run build` để bắt lệch kiểu.
 - Mỗi bảng mới phải có: `enable row level security`, policy đầy đủ, test pgTAP. Thiếu một trong ba thì chưa xong.
