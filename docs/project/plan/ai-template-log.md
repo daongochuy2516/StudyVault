@@ -171,3 +171,38 @@ Bản ghi đè của admin (`/admin/prompts`, D-37) dựa trên `lesson-convert`
 - Khối có nằm sát lề, ngoài danh sách / callout, có dòng `:::` đóng không; có bọc ```` ```json ```` không (parser chấp nhận, nhưng đặc tả cấm cho gọn).
 - Phân bố đáp án, số câu mỗi mục, câu có bám tài liệu không; với `faithful`, phần thân có còn chép trung thành không (câu hỏi là phần thêm duy nhất).
 - Bài nhiều lô: khối `:::quiz` không bị cắt giữa lô (lô chỉ cắt ở heading nên không nên xảy ra).
+
+## Batch E: mẫu cho mọi AI, ảnh / Mermaid / LaTeX, đề PDF (D-52..D-54, 2026-12-21)
+
+Chưa thử với AI thật; kế hoạch thử là P7-06 ([phase-7-agent-onboarding.md](phase-7-agent-onboarding.md)). Khi ghi kết quả, cột "Model" ghi tên trợ lý + gói (miễn phí / trả phí), vì prompt giờ dùng cho mọi nhà cung cấp. Luật công thức, dấu `\`, Mermaid, ảnh viết một lần ở các đoạn `RULE_*` trong `specs.ts` và ghép vào mọi đặc tả (SVQF, SVLF, SVAF), nên đổi một luật thì mọi mẫu dùng nó cùng lên version.
+
+### (a) Mẫu quiz: `quiz-extract` v4, `quiz-generate` v5, `quiz-solve` v4
+
+| Thay đổi | Chi tiết |
+| --- | --- |
+| Ảnh `asset:` trong đề / phương án / lời giải | Đặt tên `<key>-c<n>.png` (chữ thường, số, `-`, `.`); sau khối JSON liệt kê "Ảnh cần tải lên" (tên + chỗ trong tài liệu); wizard hiện bảng ảnh và cảnh báo `W_ASSET_NAME` khi tên sai luật ([07 §1.8](../baseline/07-content-formats.md)) |
+| Hình vẽ lại được | Bảng số liệu → bảng Markdown; lưu đồ, sơ đồ khối, cây → khối `mermaid` trong chuỗi (`flowchart TD`, dòng nối bằng `\n`); còn lại → ảnh. Không chép TikZ, không URL ngoài |
+| Dấu `\` của LaTeX | Mỗi `\` trong chuỗi JSON viết `\\`; `$` tiền tệ viết `\\$`. Wizard tự sửa phần lớn lỗi một dấu `\` trong vùng công thức (`jsonRepair.ts`, `W_LATEX_ESCAPE`), nhưng prompt vẫn dặn vì không sửa được mọi trường hợp |
+| Dấu công thức | Chỉ `$` / `$$`, không `\( \)` / `\[ \]` (`W_MATH_DELIM`); chỉ lệnh KaTeX |
+| Dấu trích dẫn của chat | Cấm `【…】`, `[cite: …]`, `[1]` (`W_AI_ARTIFACT`) |
+| Câu `short_text` dạng số | Liệt kê biến thể (`0,5` / `0.5`); thiếu thì `W_NUMERIC_VARIANT` |
+
+### (b) Mẫu bài học: `lesson-convert` v4, `lesson-solve-exam` v4
+
+Chỉ đổi vì đặc tả chung đổi (dấu công thức, dấu `\` trong khối `:::quiz`, Mermaid / ảnh, dấu trích dẫn); tuỳ chọn giữ nguyên. Bản ghi đè của admin dựa trên v3 vẫn chạy, trang `/admin/prompts` hiện "mẫu trong code mới hơn".
+
+### (c) Mẫu mới: `pdf-exam-key` v1, `pdf-document` v1
+
+| Mẫu | Đầu ra | Điểm cần soi khi thử thật |
+| --- | --- | --- |
+| `pdf-exam-key` | SVAF v1 cho đề PDF có sẵn: mục theo phần của đề, `count`, `answers` theo số câu, `pages` / `answerPages` ([07 §3](../baseline/07-content-formats.md#3-svaf-v1-bảng-đáp-án-đề-pdf)); lô mặc định 200 câu | Số câu từng phần khớp đề (`W_KEY_COUNT`), số trang có lệch PDF thật không (`W_KEY_PAGE_RANGE`), đề THPT phần II đúng / sai từng ý tách thành từng câu, lời giải có công thức viết `\\` |
+| `pdf-document` | File PDF (đọc hoặc đề thi kèm SVAF); không tạo được file thì trả đúng `KHÔNG TẠO ĐƯỢC PDF` và trang gợi ý mục tiêu thay thế | Trợ lý nào tạo được file thật, PDF có giữ dấu tiếng Việt không, có phải chữ thật (chọn được) hay chỉ là ảnh, đề thi + SVAF có khớp nhau |
+
+### (d) File hướng dẫn chung cho AI v6 (`studyvault-ai-instructions.md`)
+
+Đổi tên từ "hướng dẫn Claude Project" (v5) sang file trung lập nhà cung cấp: dán vào phần hướng dẫn / bộ nhớ / project của bất kỳ trợ lý nào. Thêm bảng chọn đầu ra cho SVAF và PDF, luật ảnh / Mermaid / LaTeX như (a). Test: tên nhà cung cấp chỉ xuất hiện trong khối trích dẫn đầu file (cách dán vào từng trợ lý), thân file không nêu tên nào.
+
+### (e) Claude Skill v3 và `AGENT_PREAMBLE` v1
+
+- Skill v3: thêm `reference/svaf.md`, `reference/pdf.md` và file mẫu `pdf-exam-key` / `pdf-document`; `SKILL.md` thêm dòng chọn mẫu cho đề PDF. Snapshot `skill.test.ts` cập nhật.
+- `AGENT_PREAMBLE` v1 (`src/ai/onboarding.ts`): lời dặn chung ghép trước mọi prompt của trang `/admin/agent` và của wizard (`withPreamble`): đọc hết tài liệu, không đọc được thì nói rõ và dừng; không tìm trên mạng, không bịa; chỉ tạo file khi nhiệm vụ yêu cầu; trả đúng khối code, không lời dẫn; chia lô và chờ "tiếp"; thiếu thông tin thì hỏi lại một câu. Prompt đầy đủ mỗi mục tiêu ≤ 24 000 ký tự (test).

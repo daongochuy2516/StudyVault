@@ -112,6 +112,52 @@ Tắt lại: bỏ `VITE_EMAIL_AUTH_ENABLED` (build lại), `SMTP_CONFIGURED=fals
 
 Local / CI: `local_smtp` (mailpit, cổng 54324) hứng mọi thư; `supabase/config.jsonc` đặt `edge_runtime.secrets.SMTP_CONFIGURED = "true"`, `rate_limit.email_sent = 100`, thêm `/welcome`, `/reset-password` vào `additional_redirect_urls`. `supabase start` **không** được `-x mailpit` (CI đã bỏ). E2E `tests/e2e/email.spec.ts` đọc API mailpit (`E2E_MAILPIT_URL`, mặc định `http://127.0.0.1:54324`); chạy qua tunnel thì mở thêm cổng 54324. Ca giao diện sau cờ chỉ chạy khi bản build có `VITE_EMAIL_AUTH_ENABLED=true`.
 
+### 3.5 Chạy batch E: chấm thi phía server (023–025, D-51..D-57)
+
+Hai bước (D-19: tương thích ngược với frontend đang chạy). Bước 1 = `023_exam_grading`, `024_quiz_paper_assets`, `025_fork_toggle`, Edge Function `files` mới và bản frontend batch E. Bước 2 = một migration riêng (số còn trống lúc gộp, nằm ở nhánh backend `step2-legacy-retire`, không bao giờ lên `main` trước) bỏ hẳn đường đọc đáp án cũ.
+
+**Bước 1: chuẩn bị**
+
+1. Commit + push backend (023–025, test pgTAP, `functions/files` và test của nó, README) và chờ CI backend (node + pgTAP) xanh. Rồi commit + push frontend (CI e2e của frontend checkout backend `main`, nên backend phải lên trước). Chưa deploy.
+2. Dò header IP trên prod (cần một không gian `public`: mở bằng khách rồi `select public.admin_status()->'views'` phải có `ip_seen_at`). Không có header IP thì mọi khách chung thùng `noip` (10 phiên / 24 giờ cho **mọi** khách cả trang, D-57): sửa edge-gw / Kong trước (cần chủ dự án duyệt).
+
+**Bước 1: kiểm trước trên prod** (chỉ đọc, `npm run db -- sql`)
+
+- Số quiz kín phải bằng 0: `select count(*) from public.quizzes where not ('practice' = any(coalesce(array(select jsonb_array_elements_text(settings->'modes')), array['practice','exam'])));`
+- `select count(*) from public.quizzes where settings ? 'examAccountsOnly';` = 0.
+- `select count(*) from public.item_files f join public.items i on i.id = f.item_id where i.type = 'quiz';` = 0.
+- `select id from public.app_migrations order by id desc limit 1` = `022_lockdown`; `cron.job` đúng 5 job đã biết.
+
+**Bước 1: chạy**
+
+3. `cd backend && npm run db -- status`, rồi `npm run db -- migrate` (tự sao lưu; 023, 024, 025 mỗi file một transaction). Ghi lại file đã chạy và tên bản sao lưu.
+4. **Deploy frontend ngay sau migrate**: SettingsTab mới luôn gửi `examAccountsOnly` (bản trước 023 từ chối); bản frontend cũ hỏng với quiz chỉ thi (prod chưa có). Đếm lại số quiz kín ngay sau migrate và sau deploy.
+5. `cd frontend && npm run gen:types`, sửa fixture nếu cần, commit kiểu. Có thể đổi các lời gọi `callRpc` mới sang `rpc` có kiểu.
+6. `cd backend && npm run functions:deploy -- files` (thêm tham số `exam`, tương thích ngược). Kiểm: function khởi động; khách `sign-download` một đường dẫn không đọc được → `{urls:{}}`; `health` với người không phải admin → forbidden.
+7. `cd frontend && npx -y netlify-cli@latest deploy --prod --build --site 46bfd8fc-62cd-4b5f-993f-c935bfc3f526`, rồi thử nhanh.
+
+**Bước 1: dò sau khi chạy**
+
+- Khách `GET /rest/v1/questions?select=answer` và `?select=explanation_md` → 401 / 403 (42501); GraphQL `questions{answer}` → lỗi.
+- Khách `select` trên `exam_sessions`, `exam_rate`, `question_asset_refs` → bị từ chối.
+- Tương đương `000_smoke`: mọi bảng bật RLS, mọi hàm security definer có `search_path`, mọi view `security_invoker`.
+- Quyền RPC mới: `get_quiz_content`, `start_exam`, `submit_exam`, `get_exam_review`, `check_embedded_answers`, `readable_exam_assets` → `anon` + `authenticated`; `my_revealed_answers`, `can_duplicate_space`, `remove_quiz_paper` → chỉ `authenticated`; hàm phụ không cấp cho ai.
+- `get_quiz` vẫn chạy cho luồng học hiện tại (`answer` khác null trên quiz luyện tập `trac-nghiem-giua-ky`); `get_quiz_content(…, 'questions')` trả `answers_included = false`, `answer` null.
+- `cron.job` có `studyvault-prune-exams` (`40 * * * *`, mỗi giờ: xoá phiên khách > 12 giờ, chủ dự án đã duyệt 2026-12-22). `pg_publication_tables` không chứa `questions`, `exam_sessions`, `exam_rate`, `question_asset_refs`.
+- PostgREST prod bỏ qua `Prefer: tx=rollback` (không trả header `Preference-Applied`).
+- Trên một quiz chỉ thi tạm (tạo rồi xoá hẳn): `start_exam` bằng khách → `forbidden` `accounts_only`; `start_exam` trên quiz chỉ luyện tập → `forbidden` `mode_not_allowed:exam`; `submit_exam` khi công tắc tắt → không có `ok`, `answer`, `explanation_md`; `files` `sign-download` ảnh chỉ ở lời giải trước khi nộp → không ký.
+
+**Bước 1: sau đó**
+
+8. Repo cha: commit tài liệu + ghim submodule; cập nhật HANDOFF; ghi chú phát hành: quiz "cả hai" mà công tắc tắt thì ngân hàng chỉ hiện câu hỏi (luyện tập vẫn cho xem đáp án).
+9. Theo dõi bộ đếm `ops_touch('legacy.get_quiz.viewer')` (`ops_status`) hằng ngày.
+
+**Bước 2** (≥ 48 giờ sau lần deploy Netlify của batch E **và** bộ đếm `legacy.get_quiz.viewer` đã thôi tăng: PwaUpdater đã làm mới các tab cũ)
+
+- Đổi số file thành số còn trống tiếp theo (db.mjs từ chối file chờ có số nhỏ hơn file mới nhất đã chạy), gộp vào backend `main`, CI xanh, `npm run db -- migrate`.
+- Nội dung: `get_quiz` cho người không sửa được luôn trả dạng không đáp án (bỏ `ops_touch`); `get_embedded_questions` luôn `answer` / `explanation_md` null; `export_quiz` chỉ người sửa được; `submit_attempt` mode `exam` → `forbidden` `exam_server_only` với mọi quiz (mọi bài thi qua `submit_exam`).
+- Chạy e2e với `E2E_STEP2=1`. Bản PWA cũ còn cache sau bước này hỏng ở trang học quiz tới khi tải lại (PwaUpdater nhắc).
+
 ## 4. VPS và Supabase self-host
 
 Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải tự vận hành:
@@ -146,6 +192,7 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 | Cơ sở dữ liệu: dung lượng, 15 bảng lớn nhất, số dòng | `admin_status()` | — |
 | Lịch chạy định kỳ: lần chạy gần nhất, số lần lỗi 7 ngày | `cron.job` + `cron.job_run_details` | Lần gần nhất lỗi / có lỗi trong 7 ngày |
 | File và hàng đợi dọn R2 | `item_files` / `assets` (tổng byte), `storage_gc_queue` | Có file xoá thử ≥ `storage_gc_max_attempts()` lần vẫn lỗi |
+| Bộ đếm đường cũ (batch E): `legacy.get_quiz.viewer` | `ops_touch` trong `get_quiz` (023) | Còn tăng thì chưa chạy bước 2 (§3.5) |
 | Thống kê lượt xem: lượt xem hôm nay, có nhận IP không | `ops_status` key `views.ip` / `views.no_ip` (record_view ghi tối đa 5 phút một lần) | Lượt xem gần nhất không có header IP (proxy không chuyển `cf-connecting-ip` / `x-forwarded-for` tới PostgREST): khi đó chỉ đếm lượt xem |
 
 Cập nhật `backup.sh` trên VPS (cùng đợt chạy `021_ops_stats` + `022_lockdown` ở prod): chép `supabase/selfhost/backup.sh` lên `~/workspace/studyvault/backup.sh`, chạy tay một lần (`sudo PROJECT_DIR=… ./backup.sh`) rồi mở `/admin/status` kiểm phần Sao lưu. Bảng chưa có thì bước ghi báo cáo chỉ in cảnh báo, lần sao lưu vẫn xong.

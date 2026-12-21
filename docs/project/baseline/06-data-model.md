@@ -14,13 +14,16 @@ erDiagram
   spaces ||--o{ items : contains
   items ||--o| quizzes : "type=quiz"
   items ||--o| lessons : "type=lesson"
-  items ||--o| item_files : "type=pdf|html"
+  items ||--o| item_files : "type=pdf|html|quiz (đề PDF)"
   items ||--o| links : "type=link"
   quizzes ||--o{ quiz_sections : has
   quiz_sections ||--o{ questions : has
   spaces ||--o{ assets : "ảnh dùng trong bài"
   profiles ||--o{ attempts : "P5"
   questions ||--o{ question_stats : "P5"
+  questions ||--o{ question_asset_refs : "ảnh theo phần (023)"
+  quizzes ||--o{ exam_sessions : "thi chấm ở server (023)"
+  profiles ||--o{ exam_sessions : "null = khách"
   invite_codes ||--o{ invite_redemptions : "dùng mã"
   profiles ||--o| invite_redemptions : "đăng ký bằng"
 ```
@@ -84,6 +87,7 @@ RLS: chỉ admin đọc / ghi. Người chưa đăng nhập kiểm mã qua RPC `
 | `owner_id` | uuid FK → `profiles` | |
 | `deleted_at` | timestamptz | Xoá mềm (Phase 6) |
 | `deleted_by` | uuid FK → `profiles` on delete set null | Ai đưa vào thùng rác (015, D-42); chỉ RPC thùng rác ghi |
+| `allow_duplicate` | boolean not null default false | Công tắc "cho phép nhân bản" (025, D-55): bật thì người cùng sửa cũng nhân bản được mục / cả không gian. Chỉ người quản lý đổi (`check_space_row`); bản sao không gian luôn `false` |
 
 Ràng buộc: `visibility = 'password'` thì phải có dòng `space_secrets` (kiểm tra ở RPC xuất bản `publish_space`, vì RLS không kiểm tra liên bảng được).
 
@@ -150,7 +154,7 @@ Mỗi `type` có đúng một bảng con, khoá chính là `item_id`:
 | Cột | Kiểu | Ghi chú |
 | --- | --- | --- |
 | `item_id` | uuid PK, FK → `items` on delete cascade | |
-| `settings` | jsonb not null default `{}` | `{ modes: ['practice','exam'], defaultTimeMin, showExplanationInExam, defaultCount }`, kiểm bằng zod ở client và `check (jsonb_typeof(settings) = 'object')` |
+| `settings` | jsonb not null default `{}` | `{ modes: ['practice','exam'], defaultTimeMin, showExplanationInExam, defaultCount, examAccountsOnly }`, kiểm bằng zod ở client và `quiz_settings_clean` ở server (khoá lạ bị từ chối). `modes` quyết định chế độ (D-51): không ghi = cả hai; thiếu `practice` = **quiz kín** (chấm ở server, đáp án không ra trình duyệt trước khi nộp). `showExplanationInExam` (mặc định tắt) = sau khi nộp cho xem đáp án + lời giải mọi câu của lần nộp, đọc lúc xem. `examAccountsOnly` (023): có thì theo nó; không ghi thì quiz kín chỉ cho tài khoản thi, quiz cho luyện tập mở cho khách; gửi `null` để bỏ khoá |
 | `language` | text default `'vi'` | |
 | `source` | jsonb | Lần nhập gần nhất: `{ format: 'svqf', version: 1, importedAt, via?: 'ai-paste' \| 'file' \| 'legacy', template?, templateVersion? }`. Chỉ `import_quiz` ghi; `via` / `template` / `templateVersion` lấy từ `p_payload.source` nếu hợp lệ (008) |
 | `question_count` | int not null default 0 | Trigger cập nhật, để hiện ở danh sách mà không phải đếm |
@@ -177,12 +181,12 @@ Mỗi `type` có đúng một bảng con, khoá chính là `item_id`:
 | `type` | text not null, check in (`'single'`, `'multiple'`, `'true_false'`, `'short_text'`) | |
 | `stem_md` | text not null | Đề, Markdown |
 | `options` | jsonb not null default `[]` | `[{ "id": "a", "md": "…" }]`. `id` ổn định để trộn và để lưu lựa chọn |
-| `answer` | jsonb not null | `single`/`true_false`: `"a"` · `multiple`: `["a","c"]` · `short_text`: `["đáp án 1","đáp án 2"]` |
-| `explanation_md` | text | |
+| `answer` | jsonb not null | `single`/`true_false`: `"a"` · `multiple`: `["a","c"]` · `short_text`: `["đáp án 1","đáp án 2"]`. Từ 023 `anon` / `authenticated` không có quyền đọc cột này (chỉ qua RPC, 04 §10) |
+| `explanation_md` | text | Thu quyền đọc như `answer` (023) |
 | `lock_options` | boolean not null default false | Không trộn phương án (`k` của `trietgk1`) |
 | `tags` | text[] not null default `{}` | |
 | `difficulty` | smallint check 1..3 | |
-| `source_ref` | text | "Trang 12", "Đề 2 câu 5" |
+| `source_ref` | text | "Trang 12", "Đề 2 câu 5". Đề PDF (D-53): trang của câu trong PDF, dạng "tr. N" |
 | `sort_order` | int not null | |
 | `flags` | text[] not null default `{}` | Cảnh báo từ lúc nhập còn chưa xử lý: `'ai_unsure'`, `'duplicate'` |
 
@@ -206,20 +210,22 @@ Ràng buộc kiểu câu (kiểm ở RPC `import_quiz` / `save_question` và ở
 
 Ghi bằng RPC `save_lesson` (009); bảng chỉ có policy đọc (`can_view_item`).
 
-### `item_files` (cho `pdf` và `html`)
+### `item_files` (cho `pdf`, `html` và đề PDF của `quiz`)
 
 | Cột | Kiểu | Ghi chú |
 | --- | --- | --- |
-| `item_id` | uuid PK FK | Mục loại `pdf` / `html` (trigger kiểm) |
+| `item_id` | uuid PK FK | Mục loại `pdf` / `html` / `quiz` (trigger kiểm; quiz từ 024) |
 | `storage_path` | text not null unique | Đường dẫn trong khu `content` của R2 (D-28): đúng `{space_id}/{item_id}/{uuid}-{tên}` của chính mục; không trùng `assets.storage_path` (trigger) |
 | `original_name` | text | |
-| `mime` | text not null | `application/pdf` cho `pdf`, `text/html` cho `html` |
+| `mime` | text not null | `application/pdf` cho `pdf` và đề của `quiz`, `text/html` cho `html` |
 | `size_bytes` | bigint not null | pdf ≤ 50 MiB, html ≤ 10 MiB |
 | `sha256` | text | Hex chữ thường; tránh upload trùng |
 | `page_count` | int | Chỉ PDF |
 | `allow_download` | boolean not null default true | Chỉ là giao diện |
 
 Ghi bằng RPC `set_item_file` (009, sau khi PUT lên R2; trả `previous_path` để xoá file cũ); bảng chỉ có policy đọc.
+
+**Đề PDF của quiz (024, D-53).** Một quiz có tối đa một file đề PDF (≤ 50 MiB, mime khác → `invalid_file:mime`). Đáp án vẫn là các dòng `questions` bình thường (đề giả "Câu {nhãn}", phương án A..J, `lock_options = true`, trang ở `source_ref`), nên chấm, phiên thi, thống kê, thùng rác, nhân bản, lịch sử nhập dùng lại nguyên vẹn. Gắn đề vào quiz chưa chọn chế độ thì `settings.modes` thành `["exam"]`. Gỡ bằng `remove_quiz_paper`. `search_content` bỏ qua câu của quiz có đề PDF.
 
 ### `links`
 
@@ -239,7 +245,7 @@ Ghi bằng RPC `set_item_file` (009, sau khi PUT lên R2; trả `previous_path` 
 | `mime`, `size_bytes`, `width`, `height` | | Ảnh png/jpeg/webp/gif/avif hoặc PDF, ≤ 10 MiB |
 | `sha256`, `created_by` | | |
 
-Đọc: `can_view_item(item_id)`, hoặc `can_view_space(space_id)` khi `item_id` null. Ghi bằng RPC `register_asset`, `rename_asset` (chỉ đổi được tên), `delete_assets` (trả đường dẫn R2 để xoá file). Xoá mục / không gian xoá luôn dòng; file trên R2 client dọn bằng `files` action `delete`.
+Đọc: `can_view_item(item_id)`, hoặc `can_view_space(space_id)` khi `item_id` null; ảnh của quiz kín thêm điều kiện `quiz_asset_allowed(item_id, name)` (024, D-52): ảnh chỉ ở lời giải chỉ mở cho người sửa được hoặc sau khi nộp khi công tắc bật (04 §5). Ghi bằng RPC `register_asset`, `rename_asset` (chỉ đổi được tên), `delete_assets` (trả đường dẫn R2 để xoá file). Xoá mục / không gian xoá luôn dòng; file trên R2 client dọn bằng `files` action `delete`.
 
 Nhân bản (P6-05, 018, D-44) tạo dòng mới với đường dẫn R2 mới (`{space mới}/{item mới}/{uuid mới}-{tên}`), không bao giờ trỏ chung file với dòng nguồn: client chép file sau đó bằng Edge Function `files` action `copy` theo `file_copies` mà RPC trả về. Bài học chỉ nên gọi ảnh dùng chung hoặc ảnh của chính bài (D-35): giao diện dùng lại ảnh trùng `sha256` và tính "ảnh còn thiếu" trong tập đó. Gắn file / đăng ký asset mà mất phản hồi (lỗi mạng) thì client đọc lại dòng theo `storage_path` trước khi xoá file vừa upload: giao dịch có thể đã commit, `can_delete_content_object` không kiểm dòng còn trỏ tới file.
 
@@ -296,7 +302,7 @@ Migration `010_progress.sql`. Chỉ tài khoản thật (`is_account()`) có ti�
 | `finished_at` | timestamptz | **null = lượt dở** (luyện tập đã ghi từng câu, hoặc phần đầu của lượt gửi nhiều phần, chưa nộp): không tính vào số lượt / điểm. Nộp mà không có câu nào được chấm (rỗng, mọi câu đã bị xoá) cũng giữ null |
 | `created_at`, `updated_at` | timestamptz | |
 
-Ghi bằng RPC `submit_attempt(payload)`: chấm lại phía server từ `questions.answer` (không tin số điểm client gửi), bỏ qua câu không còn trong quiz, rồi cập nhật `question_stats` trong cùng transaction. Luyện tập gọi `final = false` sau mỗi câu vừa chấm và `final = true` khi nộp, cùng một `client_id`; mỗi câu chỉ được ghi một lần trong một lượt (lần ghi đầu thắng), nên gửi lại / nộp sau các lần ghi từng câu không đếm trùng (D-32). Thi thử chỉ gửi lần nộp; lượt lớn (cả hai chế độ) được client chia thành nhiều lần gọi ≤ 500 câu / ≤ 600 KB cùng `client_id`, các phần đầu `final = false` (D-33). Điểm % làm tròn như `scorePercent` của client: 100 chỉ khi đúng hết, 0 chỉ khi không đúng câu nào (`progress_score_pct`).
+Ghi bằng RPC `submit_attempt(payload)`: chấm lại phía server từ `questions.answer` (không tin số điểm client gửi), bỏ qua câu không còn trong quiz, rồi cập nhật `question_stats` trong cùng transaction. Luyện tập gọi `final = false` sau mỗi câu vừa chấm và `final = true` khi nộp, cùng một `client_id`; mỗi câu chỉ được ghi một lần trong một lượt (lần ghi đầu thắng), nên gửi lại / nộp sau các lần ghi từng câu không đếm trùng (D-32). Thi thử chỉ gửi lần nộp (từ batch E thi đi qua `submit_exam`: server tự tạo dòng `attempts` mode `exam` với `client_id` = id phiên; quiz kín không lưu đáp án từng câu, `answers = []`, và không ghi `question_stats`; cờ `late` / `time_unverified` nằm trong `config`); lượt lớn (cả hai chế độ) được client chia thành nhiều lần gọi ≤ 500 câu / ≤ 600 KB cùng `client_id`, các phần đầu `final = false` (D-33). Điểm % làm tròn như `scorePercent` của client: 100 chỉ khi đúng hết, 0 chỉ khi không đúng câu nào (`progress_score_pct`).
 
 Giới hạn chống phình (D-33): mỗi lượt ≤ 2000 câu (gộp mọi phần; vượt thì `too_large`); mỗi người tạo tối đa 30 lượt mới / phút (`rate_limited`, client giữ trong hàng chờ rồi gửi lại); mỗi người giữ tối đa 20 lượt dở (tạo lượt mới thì bỏ lượt dở cũ nhất); job pg_cron `studyvault-cleanup-progress` (`cleanup_progress_data()`, Chủ nhật 03:50 UTC) xoá lượt dở không đụng tới quá 30 ngày. `question_stats` không bị xoá theo các lượt dở này.
 
@@ -313,6 +319,44 @@ PK (`user_id`, `question_id`), thêm `quiz_id` (FK, chép từ `questions.quiz_i
 ### `lesson_progress`
 
 PK (`user_id`, `item_id`): `position jsonb` object ≤ 1 KB dạng `{ heading?: string (id neo, 1..200), ratio?: số 0..1, page?: int 1..100000 }`, `completed_at`, `updated_at`. Chỉ nhận mục loại `lesson`; client ghi tối đa 10 giây một lần.
+
+## 6a. Thi chấm ở server (023, D-51)
+
+Ba bảng bật RLS, **không policy**, thu mọi quyền của `anon` / `authenticated`: chỉ RPC `security definer` đọc / ghi.
+
+### `exam_sessions`
+
+| Cột | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `id` | uuid PK | |
+| `quiz_id` | uuid FK → `quizzes.item_id` on delete cascade | |
+| `user_id` | uuid FK → `profiles` on delete cascade, null | null = khách |
+| `secret_hash` | bytea unique, 32 byte | Chỉ khách: sha256 của bí mật 64 hex trình duyệt sinh (server không thấy lại bí mật). Check: (`user_id` null) ≠ (`secret_hash` null) |
+| `client_id` | uuid | Chỉ tài khoản (bắt buộc); unique (`user_id`, `client_id`): mở lại cùng `client_id` trả phiên cũ |
+| `question_ids` | uuid[] 1..2000 | Câu của phiên theo thứ tự (câu không thuộc quiz bị bỏ khi mở) |
+| `choices` | jsonb object | `{ "<id câu>": lựa chọn }` khi đang làm (lưu nháp); làm rỗng khi nộp |
+| `config` | jsonb object ≤ 4 KB | Thiết lập của lần thi (phần, khoảng, trộn…) |
+| `time_limit_s` | int 60..36000, null | |
+| `started_at`, `deadline_at` | timestamptz | `deadline_at` = `started_at` + `time_limit_s` |
+| `time_unverified` | boolean default false | Phiên tạo muộn lúc nộp (làm offline): `started_at` do trình duyệt báo, kẹp trong 7 ngày |
+| `saves` | int ≥ 0 | Số lần lưu nháp (≤ 20) |
+| `submitted_at` | timestamptz | null = phiên dở. Check (`submitted_at` null) = (`results` null) |
+| `late` | boolean default false | Nộp sau `deadline_at` + 2 phút (vẫn chấm) |
+| `duration_s` | int 0..604800 | |
+| `results` | jsonb array | `[{ q, c, ok }]` theo thứ tự `question_ids` (câu đã xoá lúc nộp thì không có) |
+| `correct`, `wrong`, `blank`, `total` | int ≥ 0 | `correct + wrong + blank = total` |
+| `attempt_id` | uuid FK → `attempts` on delete set null | Lượt `attempts` (mode `exam`, `client_id` = id phiên) khi tài khoản nộp |
+| `created_at`, `updated_at` | timestamptz | |
+
+Index: (`user_id`, `quiz_id`, `created_at desc`), (`quiz_id`, `submitted_at`), phiên dở theo `created_at`, phiên khách theo `created_at`. **Phiên khách (đã nộp hay chưa) bị xoá 12 giờ sau `created_at`** (`guest_keep_h` trong `exam_limits()`, D-57); job `studyvault-prune-exams` (`prune_exam_data()`, mỗi giờ phút 40) xoá phiên khách > 12 giờ và phiên tài khoản chưa nộp sau 30 ngày; phiên tài khoản đã nộp không bị xoá. Phiên khách không có dòng nào khác ở server (không `attempts`, không `question_stats`). Cột `net_key` của bản nháp 023 đã bỏ. Tài khoản giữ ≤ 20 phiên dở (mở phiên mới thì xoá phiên dở cũ nhất). `delete_my_progress` xoá phiên của mình.
+
+### `exam_rate`
+
+PK (`scope`, `key`, `window_start`), `n int ≥ 0`. `scope` ∈ `user_min`, `quiz_user`, `quiz_user_sub` (tài khoản, cửa sổ cố định) và `guest_net_24h` (khách, D-57; số liệu ở `exam_limits()`, 04 §10.3). `key` = sha256(muối của ngày UTC ở `view_salts` ‖ `exam` ‖ danh tính (uid, IPv4, IPv6 /48 hoặc `noip`) ‖ phụ (id quiz)). `guest_net_24h`: thùng mỗi giờ (`window_start` = đầu giờ), trần tính trên tổng 24 thùng gần nhất của khoá muối hôm nay; mỗi lần ghi hai dòng, khoá muối hôm nay và khoá muối ngày mai (muối ngày mai vì thế được tạo sớm, tối đa một ngày, 10 §4c). Không bao giờ xoá theo yêu cầu người dùng; job `prune_exam_data` xoá cửa sổ > 2 ngày.
+
+### `question_asset_refs`
+
+PK (`question_id` FK → `questions` cascade, `name`, `part`), `quiz_id`, `part` ∈ `stem` / `option` / `explanation`; index (`quiz_id`, `name`). Trigger `questions_sync_asset_refs` trên `questions` (thêm / sửa `stem_md`, `options`, `explanation_md`) duy trì bằng `markdown_asset_refs`; 023 điền sẵn cho câu có từ trước. Dùng cho `quiz_asset_allowed` (024): ảnh có ở `stem` / `option` là ảnh của đề, ảnh chỉ có ở `explanation` là dữ liệu đáp án.
 
 ## 6b. Dấu trang, tô sáng, ghi chú (Phase 6)
 
@@ -433,27 +477,37 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | `unlock_space(p_space_id, p_password)` | có phiên (kể cả ẩn danh) | Kiểm mật khẩu, chặn dồn, cấp quyền |
 | `set_space_password(p_space_id, p_password)` | `can_manage_space` (từ 011; trước đó `can_edit_space`) | Đặt / đổi (null = gỡ), tăng `password_version` |
 | `publish_space(p_space_id, p_publish)` | `can_manage_space` (từ 011; trước đó `can_edit_space`) | Kiểm điều kiện (mật khẩu đã đặt nếu `password`) rồi đổi `status` |
-| `get_quiz(p_item_id)` | `can_view_item` | Cả quiz dạng JSON: settings, sections, questions |
+| `get_quiz(p_item_id)` | `can_view_item` | Cả quiz dạng JSON: settings, sections, questions (đường cũ). Từ 023: người không sửa được nhận `answer` / `explanation_md` null với quiz kín, mỗi lần gọi ghi `ops_touch('legacy.get_quiz.viewer')`; bước 2 bỏ đáp án cho mọi người không sửa được |
+| `get_quiz_content(p_item_id, p_mode)` (023, D-51) | `anon`, `authenticated`; theo mode | `edit` (người sửa được, đủ cả `flags`), `practice` (quiz cho luyện tập hoặc người sửa được; không thì `forbidden` `mode_not_allowed:practice`), `questions` (mọi người xem được; `answer` / `explanation_md` null, kèm `has_explanation`). Dạng = dạng `get_quiz` + `answers_included`, `exam_accounts_only` (giá trị đang dùng), `assets: [{ name, storage_path, mime, width, height }]` (mode `questions`: chỉ ảnh của đề / phương án), `paper: { storage_path, original_name, size_bytes, page_count, allow_download } \| null` |
+| `start_exam(p_payload)` (023) | `anon`, `authenticated` | `{ quiz_id, client_id (tài khoản) \| secret (khách, 64 hex), question_ids (1..2000, không trùng), time_limit_s?, config? }`. Kiểm theo thứ tự: dạng → quiz xem được và còn sống → quiz cho thi (hoặc người sửa được) → khách và `examAccountsOnly` → idempotent → giới hạn → bỏ id lạ (hết sạch → `invalid_input` `question_ids`). Trả `{ session_id, started_at, deadline_at, server_now, question_ids }` |
+| `submit_exam(p_payload)` (023) | `anon`, `authenticated` | `{ session_id?, secret?, answers: [{ q, c }] ≤ 500, final = true, duration_s? }`; không có `session_id` thì tạo phiên muộn (kèm trường của `start_exam` + `started_at`, `time_unverified`). `final: false` → `{ session_id, final: false, saved }`, không điểm. `final: true` → chấm bằng `progress_grade`, trả kết quả như `get_exam_review`; nộp lại → cùng kết quả `replayed: true`; quá 7 ngày → `expired` |
+| `get_exam_review(p_session_id, p_secret = null)` (023) | `anon`, `authenticated` (volatile, chỉ POST) | Kết quả của phiên đã nộp, công tắc đọc lúc gọi; phiên dở → `not_submitted`; bí mật sai / người khác / quiz không còn xem được → `not_found`. Kết quả: `{ session_id, quiz_id, attempt_id, final, replayed, submitted_at, late, time_unverified, duration_s, correct, wrong, blank, total, score_pct, reveal, results, per_section, assets }`; công tắc bật: `results = [{ q, c, ok, answer, explanation_md }]` cho mọi câu của lần nộp, `per_section`, `assets` (ảnh lời giải); tắt: `results = [{ q, c }]`, hai mảng kia rỗng |
+| `my_revealed_answers(p_quiz_id)` (023) | `authenticated` + `is_account()` | Ngân hàng của quiz kín: `{ reveal, answers: [{ q, answer, explanation_md }], assets }` của mọi câu đã có trong một lần nộp của người gọi; công tắc tắt → `{ reveal: false, answers: [], assets: [] }` |
+| `check_embedded_answers(p_lesson_item_id, p_answers)` (023, D-56) | `anon`, `authenticated` | Chấm câu nhúng tham chiếu, không ghi gì. `p_answers` ≤ 50 `{ q, c }`. Trả `{ results: [{ q, checkable: false } \| { q, checkable: true, ok, answer, explanation_md }], assets }`; chấm được khi quiz của câu cùng không gian với bài, còn sống, xem được và cho luyện tập (người sửa được bỏ qua điều kiện cuối) |
+| `readable_exam_assets(p_session_id, p_secret, p_paths)` (024) | `anon`, `authenticated` (volatile, chỉ POST) | Đường dẫn ảnh lời giải mở được của một phiên đã nộp khi công tắc bật (dùng bởi `files` `sign-download` khi có `exam`); sai / chưa nộp / tắt → rỗng |
+| `remove_quiz_paper(p_item_id)` (024) | `authenticated`, người sửa được, mục còn sống, loại quiz | Gỡ đề PDF, trả `{ previous_path }` để client xoá file R2 |
+| `can_duplicate_space(p_space_id)` (025, D-55) | `authenticated` | `can_manage_space` hoặc (`allow_duplicate` và `can_edit_space`); giao diện chỉ phản ánh |
+| `prune_exam_data()` (023) | không cấp cho client | Job pg_cron `studyvault-prune-exams` mỗi giờ (phút 40): `exam_rate` > 2 ngày, mọi phiên khách > 12 giờ (đã nộp hay chưa), phiên tài khoản dở > 30 ngày; không đụng phiên tài khoản đã nộp |
 | `import_quiz(p_item_id, p_payload, p_mode)` | `can_edit_space` | Lưu SVQF đã kiểm; `p_mode`: `append` / `replace_section` / `replace_all`; một transaction. Từ 012 ghi `import_runs` + ảnh chụp; `p_payload.source.returnRunId = true` thì trả thêm `run_id` |
-| `export_quiz(p_item_id)` | `can_view_item` | Trả SVQF v1 |
-| `get_lesson(p_item_id)` | `can_view_item` | Bài học + asset mà thân bài gọi tới (đường dẫn R2, chưa ký) |
+| `export_quiz(p_item_id)` | `can_view_item` | Trả SVQF v1. Quiz kín với người không sửa được → `forbidden` `secret_quiz` (023); bước 2: chỉ người sửa được |
+| `get_lesson(p_item_id)` | `can_view_item` | Bài học + asset mà thân bài gọi tới (đường dẫn R2, chưa ký); ảnh riêng của mục khác thêm điều kiện `quiz_asset_allowed` (024) |
 | `save_lesson(p_item_id, p_lesson jsonb)` | `can_edit_space` | Lưu thân bài + toc + reading_minutes, front matter (`title`, `summary` vào `items`); `base_updated_at` chống ghi đè. Từ 012 là lớp bọc `save_lesson_core`: `source.via = 'ai-paste'` thì ghi `import_runs`, `source.returnRunId = true` thì trả thêm `run_id` |
-| `set_item_file(p_item_id, p_file jsonb)` | `can_edit_space` | Gắn / thay file của mục `pdf` / `html`, sửa `allow_download` |
+| `set_item_file(p_item_id, p_file jsonb)` | `can_edit_space` | Gắn / thay file của mục `pdf` / `html` / đề PDF của `quiz` (024, chỉ `application/pdf`), sửa `allow_download` |
 | `register_asset(p_space_id, p_asset jsonb)` / `rename_asset(p_asset_id, p_name)` / `delete_assets(p_ids)` | `can_edit_space` | Quản lý asset của không gian |
 | `save_question(p_question jsonb)` | `can_edit_space` | Tạo/sửa một câu, kiểm ràng buộc kiểu |
 | `reorder_items(p_space_id, p_ids)` / `reorder_questions(p_section_id, p_ids)` | `can_edit_space` | |
-| `submit_attempt(p_payload)` (P5) | `is_account()` + `can_view_item` | Chấm lại ở server, ghi `attempts` + `question_stats`; idempotent theo `client_id`; `final = false` = ghi từng câu của phiên luyện tập hoặc phần đầu của lượt chia nhỏ; ≤ 2000 câu / lượt, ≤ 30 lượt mới / phút (`rate_limited`) |
-| `my_quiz_summary(p_quiz_id)` (P5) | `is_account()` + `can_view_item` | Số lượt đã nộp, điểm tốt nhất / gần nhất, số câu đã làm, id câu sai còn lại, id câu đánh dấu |
+| `submit_attempt(p_payload)` (P5) | `is_account()` + `can_view_item` | Chấm lại ở server, ghi `attempts` + `question_stats`; idempotent theo `client_id`; `final = false` = ghi từng câu của phiên luyện tập hoặc phần đầu của lượt chia nhỏ; ≤ 2000 câu / lượt, ≤ 30 lượt mới / phút (`rate_limited`). Từ 023: chế độ quiz không cho → `forbidden` `mode_not_allowed:<mode>`; mode `exam` trên quiz kín → `forbidden` `exam_server_only` (bước 2: mọi quiz); quiz kín không ghi `question_stats` |
+| `my_quiz_summary(p_quiz_id)` (P5) | `is_account()` + `can_view_item` | Số lượt đã nộp, điểm tốt nhất / gần nhất, số câu đã làm, id câu sai còn lại, id câu đánh dấu. Quiz kín: `wrong_ids` rỗng (023); `my_wrong_questions`, `my_due_questions`, `my_review_status`, `my_due_summary` cũng trả rỗng cho quiz kín, không lỗi |
 | `my_wrong_questions(p_quiz_id)` (P5) | `is_account()` + `can_view_item` | Danh sách id câu sai còn lại (theo thứ tự trong quiz) |
 | `toggle_flag(p_question_id, p_flagged)` (P5) | `is_account()` + `can_view_item` | Đặt cờ đánh dấu (`null` = đảo), trả giá trị mới |
 | `reset_my_wrong(p_quiz_id)` (P5) | `is_account()` | Xoá danh sách câu sai (một quiz hoặc tất cả), giữ bộ đếm |
-| `delete_my_progress(p_item_id)` (P5) | `is_account()` | Xoá lượt làm, thống kê câu, vị trí đọc của một mục (null = toàn bộ); trả số dòng đã xoá |
+| `delete_my_progress(p_item_id)` (P5) | `is_account()` | Xoá lượt làm, thống kê câu, vị trí đọc của một mục (null = toàn bộ); trả số dòng đã xoá; từ 023 xoá cả `exam_sessions` của mình (không xoá `exam_rate`) |
 | `import_guest_progress(p_payload)` (P5) | `is_account()` | Đưa câu sai của khách lên tài khoản (≤ 200 quiz, ≤ 10 000 id mỗi lần); quiz / câu không xem được thì bỏ qua và đếm; trả `imported_quiz_ids` để client chỉ xoá câu sai của khách thuộc quiz đã nhận |
 | `save_lesson_progress(p_item_id, p_position, p_completed)` (P5) | `is_account()` + `can_view_item` | Ghi vị trí đọc, đánh dấu đã đọc xong / chưa |
 | `my_lesson_progress(p_item_id)` (P5) | `is_account()` + `can_view_item` | Vị trí đọc của tôi (null nếu chưa có) |
 | `my_progress()` (P5) | `is_account()` | Trang `/me`: quiz đã làm (điểm, số lượt, câu sai còn lại), bài đang đọc; chỉ mục người gọi còn xem được |
 | `my_space_progress(p_space_id)` (P5) | `is_account()` + `can_view_space` | Tiến độ của tôi trên từng mục của một không gian |
-| `quiz_stats(p_quiz_id)` (P5) | `can_edit_item` | Số lượt, số người, điểm trung bình, 20 câu sai nhiều nhất; danh sách "Ai đã làm" chỉ khi `is_admin()` (D-20) |
+| `quiz_stats(p_quiz_id)` (P5) | `can_edit_item` | Số lượt, số người, điểm trung bình, 20 câu sai nhiều nhất; danh sách "Ai đã làm" chỉ khi `is_admin()` (D-20). Từ 023: quiz kín lấy câu sai nhiều nhất từ `exam_sessions.results` (cả khách); thêm `exam_flags { submitted, late, time_unverified }` |
 | `my_due_summary()` (P6, 013) | `is_account()` | Thẻ "Hôm nay cần ôn" ở `/me`: mỗi quiz còn câu đến hạn một dòng `{quiz_id, item_id, title, space_slug, space_title, item_slug, due, oldest_due_at, total_due, total_quizzes}` (hai trường tổng tính trên mọi quiz đến hạn, giống nhau ở mọi dòng), quá hạn lâu nhất trước, ≤ 50; bỏ mục / không gian đã xoá mềm và mục không xem được |
 | `my_due_questions(p_quiz_id, p_limit = 200)` (P6, 013) | `is_account()` + `can_view_item`, mục chưa xoá mềm | Id câu đến hạn của tôi (`uuid[]`), quá hạn lâu nhất trước; `p_limit` kẹp 1..2000 |
 | `my_review_status(p_quiz_id)` (P6, 013) | `is_account()` + `can_view_item`, mục chưa xoá mềm | `{quiz_id, due, scheduled, next_due_at}`: số câu đến hạn, số câu có lịch, lần ôn tới (câu chưa tới hạn gần nhất) |
@@ -480,10 +534,10 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | `list_trash()` (P6-04, 015) | admin / editor | `{ spaces: [{ id, slug, title, visibility, status, deleted_at, deleted_by, deleted_by_name, purge_at, item_count }], items: [{ id, slug, title, type, status, space_id, space_slug, space_title, deleted_at, deleted_by, deleted_by_name, purge_at, question_count }] }` |
 | `claim_storage_gc(p_limit = 100)` / `ack_storage_gc(p_ids)` (P6-04, 015) | admin | Nhận tối đa 1..500 dòng (`for update skip locked`, `attempts` + 1, bỏ dòng có `attempts` ≥ 10) trả `(id, area, path)`; ack xoá dòng, trả số dòng đã xoá |
 | `purge_expired_trash()` (P6-04, 015) | không cấp cho client | Xoá hẳn mọi dòng quá 30 ngày (job pg_cron `studyvault-purge-trash` 04:20, `016_approved_jobs`); trả `{ spaces, items }` |
-| `duplicate_item(p_item_id, p_target_space_id, p_slug, p_title)` (P6-05, 018; quyền sửa ở 022) | `can_edit_space` nguồn + `can_write_space` đích; sang không gian khác cần thêm `can_manage_space` nguồn (022) | Chép một mục (cùng hoặc khác không gian; `p_target_space_id` null = cùng không gian) trong một transaction: mục nháp, đứng cuối (`max(sort_order) + 10`), `created_by` = người gọi; link; quiz (cập nhật dòng `quizzes` trigger tạo: `settings`, `language`, `source` + `duplicatedFrom`), phần (khớp theo `key`), câu (id mới, cùng số, bỏ `flags`); bài học (thân bài, `layout`, `tags`, `toc`, `reading_minutes`, `source` + `duplicatedFrom`); `item_files` và asset riêng của mục với đường dẫn R2 mới. Asset riêng trùng tên trong đích (luôn vậy khi cùng không gian) được đặt tên mới `<tên>-2.<đuôi>`… và `asset:` trong thân bài đổi theo. Sang không gian khác: chép asset `_shared` mà thân bài học gọi tới; đích đã có tên đó ở `_shared` cùng `sha256` thì dùng lại, còn lại (khác `sha256`, thiếu `sha256` ở một trong hai bên, hoặc là ảnh riêng của mục khác) → `asset_name_conflict` (detail = các tên). Không chép tiến độ, lượt làm, `question_stats`, ghi chú, `import_runs`. `p_slug` / `p_title` null = `<slug>-ban-sao` / `<tiêu đề> (bản sao)`. Lỗi: `not_found`, `forbidden`, `in_trash` (nguồn hoặc đích), `slug_invalid`, `slug_taken` (detail `in_trash` khi slug bị mục trong thùng rác giữ), `invalid_input` (detail `title`). Trả `{ item_id, space_id, slug, file_copies: [{ from, to, area }] }` |
-| `duplicate_space(p_space_id, p_slug, p_title)` (P6-05, 018; quyền sửa ở 022) | `can_manage_space` nguồn (022; trước đó `can_edit_space`) + `can_create_space()` | Chép cả không gian: `private`, `draft`, không mật khẩu (`password_version` 0, không dòng `space_secrets`), không `space_members` / `space_grants`, chủ = người gọi; giữ mô tả, màu, biểu tượng, `listed`, `grant_ttl`; ảnh bìa dưới `covers/<id nguồn>/` chép sang `covers/<id mới>/` (cặp vùng `public`); mọi asset `_shared`; mọi mục còn sống (giữ trạng thái và `sort_order`, an toàn vì không gian là nháp) qua cùng lõi `duplicate_item_core`. ≤ 500 mục và ≤ 2000 cặp file, quá → `too_large` (detail `items=… files=…`). Lỗi khác như `duplicate_item`. Trả `{ space_id, slug, item_count, file_copies }` |
-| `search_content(p_q, p_space_id = null, p_types = null, p_limit = 20, p_offset = 0)` (P6-10, 019) | mọi người (kết quả theo quyền xem) | Tìm toàn site (05 §9b, D-45): `p_types` ⊂ `space` / `lesson` / `quiz` / `question` / `pdf` / `html` / `link` (null = tất cả); trả `{ hits: [{ kind, space_id, space_slug, space_title, item_id, item_slug, item_title, item_type, question_id, number, section_key, heading, heading_n, excerpt, rank }], total_estimate }`. Chỉ nội dung đã xuất bản, không trong thùng rác (kể cả admin); không gian không liệt kê chỉ với người sửa được / thành viên / có quyền mở khoá còn hạn; không bao giờ đọc `answer` / `explanation_md`. Lỗi `invalid_input` (detail `q` 2..200 ký tự sau chuẩn hoá / `limit` 1..50 / `offset` 0..500 / `types`). Index GIN theo biểu thức trên `spaces`, `items`, `questions` (không có cột tsvector ở các bảng này); thân bài học ở bảng phụ `lesson_search` (`item_id` PK → `lessons` cascade, `body_text` = thân bài đã bỏ khối `:::quiz` / thụt lề dòng trong fence, `tsv` + GIN; trigger `lessons_search_sync` giữ đồng bộ; RLS bật, không policy, không cấp cho `anon` / `authenticated`); `search_normalize(text)` và `question_options_text(jsonb)` cấp cho `anon` / `authenticated` / `service_role` vì nằm trong biểu thức index |
-| `get_embedded_questions(p_lesson_item_id, p_refs)` (P6-16, 020) | `can_view_item` bài học, rồi `can_view_item` từng quiz | Câu hỏi nhúng `:::quiz item=… ref=…` (07 §2.7, D-46). `p_refs` là mảng ≤ 50 phần tử `{ item, section, number }`; quiz tìm theo (không gian của bài học, `lower(slug)`), chỉ cùng không gian, phải xem được và `deleted_at is null` (quiz trong thùng rác thiếu với cả người sửa). Trả mảng theo đúng thứ tự `p_refs`: `{ ref, id, type, stem_md, options, lock_options, answer, explanation_md, section_title, number }` hoặc `{ ref, missing: true }`; không có `flags`. Có đáp án như `get_quiz` (D-07), không có RPC chấm. Bài không xem được / không có → `not_found`; `p_refs` sai → `invalid_input` (detail `refs` / `too_many_refs` / `ref`) |
+| `duplicate_item(p_item_id, p_target_space_id, p_slug, p_title)` (P6-05, 018; quyền ở 025) | `can_duplicate_from` nguồn (025: `can_manage_space`, hoặc `allow_duplicate` + `can_edit_space`; người sửa được mà công tắc tắt → `forbidden` detail `duplicate_disabled`) + `can_write_space` đích | Chép một mục (cùng hoặc khác không gian; `p_target_space_id` null = cùng không gian) trong một transaction: mục nháp, đứng cuối (`max(sort_order) + 10`), `created_by` = người gọi; link; quiz (cập nhật dòng `quizzes` trigger tạo: `settings`, `language`, `source` + `duplicatedFrom`), phần (khớp theo `key`), câu (id mới, cùng số, bỏ `flags`); bài học (thân bài, `layout`, `tags`, `toc`, `reading_minutes`, `source` + `duplicatedFrom`); `item_files` và asset riêng của mục với đường dẫn R2 mới. Asset riêng trùng tên trong đích (luôn vậy khi cùng không gian) được đặt tên mới `<tên>-2.<đuôi>`… và `asset:` trong thân bài đổi theo. Sang không gian khác: chép asset `_shared` mà thân bài học gọi tới; đích đã có tên đó ở `_shared` cùng `sha256` thì dùng lại, còn lại (khác `sha256`, thiếu `sha256` ở một trong hai bên, hoặc là ảnh riêng của mục khác) → `asset_name_conflict` (detail = các tên). Không chép tiến độ, lượt làm, `question_stats`, ghi chú, `import_runs`. `p_slug` / `p_title` null = `<slug>-ban-sao` / `<tiêu đề> (bản sao)`. Lỗi: `not_found`, `forbidden`, `in_trash` (nguồn hoặc đích), `slug_invalid`, `slug_taken` (detail `in_trash` khi slug bị mục trong thùng rác giữ), `invalid_input` (detail `title`). Trả `{ item_id, space_id, slug, file_copies: [{ from, to, area }] }`. Từ 024: quiz chép cả đề PDF (`item_files`) và ảnh dùng chung mà câu hỏi gọi tới (sang không gian khác, cùng luật trùng tên), sửa `asset:` trong đề / phương án / lời giải khi ảnh riêng đổi tên |
+| `duplicate_space(p_space_id, p_slug, p_title)` (P6-05, 018; quyền ở 025) | `can_duplicate_from` nguồn (025; 022: `can_manage_space`) + `can_create_space()` | Chép cả không gian: `private`, `draft`, không mật khẩu (`password_version` 0, không dòng `space_secrets`), không `space_members` / `space_grants`, chủ = người gọi, `allow_duplicate = false`; giữ mô tả, màu, biểu tượng, `listed`, `grant_ttl`; ảnh bìa dưới `covers/<id nguồn>/` chép sang `covers/<id mới>/` (cặp vùng `public`); mọi asset `_shared`; mọi mục còn sống (giữ trạng thái và `sort_order`, an toàn vì không gian là nháp) qua cùng lõi `duplicate_item_core`. ≤ 500 mục và ≤ 2000 cặp file, quá → `too_large` (detail `items=… files=…`). Lỗi khác như `duplicate_item`. Trả `{ space_id, slug, item_count, file_copies }` |
+| `search_content(p_q, p_space_id = null, p_types = null, p_limit = 20, p_offset = 0)` (P6-10, 019) | mọi người (kết quả theo quyền xem) | Tìm toàn site (05 §9b, D-45): `p_types` ⊂ `space` / `lesson` / `quiz` / `question` / `pdf` / `html` / `link` (null = tất cả); trả `{ hits: [{ kind, space_id, space_slug, space_title, item_id, item_slug, item_title, item_type, question_id, number, section_key, heading, heading_n, excerpt, rank }], total_estimate }`. Chỉ nội dung đã xuất bản, không trong thùng rác (kể cả admin); không gian không liệt kê chỉ với người sửa được / thành viên / có quyền mở khoá còn hạn; không bao giờ đọc `answer` / `explanation_md`. Từ 024 bỏ câu của quiz có đề PDF (đề giữ chỗ "Câu N"). Lỗi `invalid_input` (detail `q` 2..200 ký tự sau chuẩn hoá / `limit` 1..50 / `offset` 0..500 / `types`). Index GIN theo biểu thức trên `spaces`, `items`, `questions` (không có cột tsvector ở các bảng này); thân bài học ở bảng phụ `lesson_search` (`item_id` PK → `lessons` cascade, `body_text` = thân bài đã bỏ khối `:::quiz` / thụt lề dòng trong fence, `tsv` + GIN; trigger `lessons_search_sync` giữ đồng bộ; RLS bật, không policy, không cấp cho `anon` / `authenticated`); `search_normalize(text)` và `question_options_text(jsonb)` cấp cho `anon` / `authenticated` / `service_role` vì nằm trong biểu thức index |
+| `get_embedded_questions(p_lesson_item_id, p_refs)` (P6-16, 020) | `can_view_item` bài học, rồi `can_view_item` từng quiz | Câu hỏi nhúng `:::quiz item=… ref=…` (07 §2.7, D-46). `p_refs` là mảng ≤ 50 phần tử `{ item, section, number }`; quiz tìm theo (không gian của bài học, `lower(slug)`), chỉ cùng không gian, phải xem được và `deleted_at is null` (quiz trong thùng rác thiếu với cả người sửa). Trả mảng theo đúng thứ tự `p_refs`: `{ ref, id, type, stem_md, options, lock_options, answer, explanation_md, section_title, number }` hoặc `{ ref, missing: true }`; không có `flags`. Có đáp án như `get_quiz` (D-07). Từ 023 (D-56): câu của quiz kín → `{ ref, missing: true }` với người không sửa được; thêm khoá `checkable` (chấm được bằng `check_embedded_answers`), `learner_hidden` (câu thuộc quiz kín: chỉ người sửa được thấy, trình đọc báo riêng cho người soạn), `assets` (ảnh của đề / phương án, không có ảnh lời giải); bước 2: `answer` / `explanation_md` luôn null. Bài không xem được / không có → `not_found`; `p_refs` sai → `invalid_input` (detail `refs` / `too_many_refs` / `ref`) |
 | `record_view(p_space_id, p_item_id = null)` (P6-24, 021) | mọi người (`anon`, `authenticated`) | Đếm một lượt xem trang không gian / mục; không trả gì, không báo lỗi. Bỏ qua người không xem được, người sửa được không gian, UA rỗng / bot; trần theo IP, theo không gian, khi thiếu IP (10 §4, D-47) |
 | `prune_view_stats()` (P6-24, 022) | không cấp cho client | Job pg_cron `studyvault-prune-views` 00:20 UTC hằng ngày (021b, chủ dự án duyệt): xoá `view_salts` của mọi ngày trước hôm nay, `view_seen` / `view_ip_day` cũ hơn 2 ngày, `space_view_daily` cũ hơn 400 ngày; trả `{ salts, seen, ip, daily }` |
 | `space_view_stats(p_space_id, p_days = 30)` (P6-24, 021) | `can_edit_space` (không: `forbidden`) | `{ from, to, days: [{ day, views, visitors }], items: [{ item_id, slug, title, type, deleted, views, last_day }], totals }`; `p_days` kẹp 1..400 |

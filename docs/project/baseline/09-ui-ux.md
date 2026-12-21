@@ -26,10 +26,12 @@
 | `/admin` | Tổng quan | Admin | Lazy chunk |
 | `/admin/spaces` | Danh sách không gian (cả nháp, riêng tư) | Admin | Lọc theo mức truy cập, trạng thái |
 | `/admin/spaces/new` | Tạo không gian | Admin | |
-| `/admin/spaces/:id` | Sửa không gian: tab **Thông tin · Mục · Ảnh · Truy cập · Nguy hiểm** | Admin | `?tab=`; tab Ảnh: asset dùng cho bài học (P4-06) |
+| `/admin/spaces/:id` | Sửa không gian: tab **Thông tin · Mục · Ảnh · Truy cập · Nguy hiểm** | Admin | `?tab=`; tab Ảnh: asset dùng cho bài học (P4-06); tab Truy cập có công tắc "Cho phép nhân bản" (`allow_duplicate`, 025, D-55: chỉ chủ / admin đổi, người cùng sửa thấy dạng chỉ đọc), nút Nhân bản theo `can_duplicate_space` |
 | `/admin/spaces/:id/lesson/:itemId` | Trình soạn bài học (P4-04, D-34) | Admin | `?view=preview` khi màn hẹp |
 | `/admin/items/:id` | Soạn mục (theo loại) | Admin | Quiz: tab **Câu hỏi · Phần · Cài đặt · Xuất** |
-| `/admin/import` | Wizard nhập bằng AI | Admin | `?item=` |
+| `/admin/import` | Wizard nhập bằng AI | Admin, editor | `?item=`, `?template=&step=paste` (mở từ trang onboarding) |
+| `/admin/import/paper` | Trình nhập đề thi PDF + bảng đáp án SVAF (batch E, D-53, §3.8b) | Admin, editor | `?step=pdf\|prompt\|paste\|check\|preview\|save`; bước chưa vào được thì lùi về bước gần nhất vào được |
+| `/admin/agent` | "Hướng dẫn AI của bạn" (Phase 7, D-54, §3.9): chọn việc, tuỳ chọn, copy prompt cho AI của mình, bước tiếp theo | Admin, editor | `?goal=<id>`; nav "AI của bạn" |
 | `/admin/users` | Người dùng | Admin | Cột "Đăng ký bằng mã" |
 | `/admin/users/:id` | Chi tiết người dùng: thông tin, khoá / đặt lại mật khẩu, tab **Tiến độ** (Phase 5) | Admin | |
 | `/admin/invites` | Mã mời: tạo, copy link, số lượt đã dùng, ai đã dùng, thu hồi | Admin | |
@@ -74,7 +76,18 @@ Bốn màn hình như `trietgk1`, giữ cùng bố cục để người quen kh�
 
 Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tập) hoặc ở màn xem lại (thi thử, nếu bật `showExplanationInExam`); hiển thị Markdown/KaTeX/ảnh trong đề.
 
-Giải thích ở thi thử theo cài đặt quiz `showExplanationInExam` (tab Cài đặt, mặc định tắt): tắt thì sau khi nộp bài chỉ thấy đúng / sai và đáp án đúng (màn kết quả vốn không có giải thích; màn xem lại có thêm một dòng báo giải thích đã bị ẩn); bật thì màn xem lại hiện cả giải thích. Luyện tập luôn hiện giải thích. Trong lúc đang thi thử dở (chưa nộp), Kho đáp án bị khoá (thay bằng màn "Đang thi thử dở" + nút Tiếp tục); nộp hoặc bỏ bài thì kho mở lại, có giải thích (kho là công cụ ôn tập, mở cả trước khi thi nên cài đặt này không áp dụng cho kho).
+**Chế độ và chấm thi (batch E, D-51).** Màn Thiết lập chỉ hiện chế độ quiz cho phép (`settings.modes`: cả hai / chỉ luyện tập / chỉ thi thử). Quiz chỉ thi thử ("quiz kín") tải đề không đáp án, không có lối tắt câu sai / ôn tập; thẻ Thi thử ghi "Chấm trên máy chủ, cần mạng khi nộp bài". Khách gặp quiz chỉ cho tài khoản thi thấy ghi chú kèm nút đăng nhập thay cho nút Bắt đầu.
+
+- **Nộp bài thi**: bài gửi lên server theo phần ≤ 500 câu ("Đang gửi bài: x / n câu"), giữ trên máy cho tới khi có điểm. Mất mạng → "Chờ có mạng để chấm" (tự chấm khi có mạng, mở lại trang cũng được, nút "Thử lại ngay"); `rate_limited` → "Đợi một chút rồi chấm" kèm số giây; bị từ chối hẳn → "Không chấm được bài này" với "Thử chấm lại" / "Bỏ bài này". Còn bài đã nộp chưa có điểm thì không bắt đầu bài mới được (thẻ trên màn Thiết lập trỏ tới tình trạng chấm).
+- **Kết quả / xem lại theo công tắc `showExplanationInExam`** (tab Cài đặt, mặc định tắt, đọc mỗi lần xem): bật → đúng / sai, đáp án đúng, giải thích, điểm từng phần của **mọi câu trong lần nộp, kể cả câu bỏ trống**; tắt → chỉ điểm tổng và lựa chọn của mình (một dòng giải thích "Người soạn chưa cho xem đáp án…"), không đúng / sai từng câu. Nhãn "Nộp trễ" / "Làm khi mất mạng" kèm gợi ý khi phiên có cờ `late` / `time_unverified`. Luyện tập luôn hiện đáp án và giải thích ngay.
+- **Kho đáp án**: quiz chỉ luyện tập (và người sửa được) → đầy đủ; quiz có thi thử → theo công tắc: bật thì chỉ hiện đáp án của câu đã có trong một bài thi đã nộp ("Đáp án mở sau khi bạn nộp một bài thi có câu này"), tắt thì kho chỉ có câu hỏi. Với quiz "cả hai" đây chỉ là luật giao diện (luyện tập vẫn cho xem đáp án). Đang thi thử dở thì kho bị khoá (màn "Đang thi thử dở" + nút Tiếp tục).
+- Đề, phương án, lời giải vẽ ảnh `asset:` và khối Mermaid (D-52). Ảnh chỉ có trong lời giải của quiz kín chỉ tải được sau khi nộp, khi công tắc bật.
+
+### 3.4b Đề thi PDF (batch E, D-53)
+
+- Mục quiz có đề PDF mở trang người học riêng (`PaperExamPage`, chunk lười): màn bắt đầu ("{n} câu · đề PDF {p} trang", cách làm, "Bắt đầu thi" / "Bắt đầu luyện tập" theo chế độ quiz cho phép), rồi **PDF cạnh phiếu trả lời** từ `lg`; dưới `lg` một bộ chuyển "Đề · Phiếu trả lời (x/n)" (`?pane=paper|sheet`). Đề chưa có bảng đáp án vẫn đọc được PDF, kèm ghi chú.
+- Phiếu trả lời: mỗi câu một dòng "Câu {nhãn}" theo đúng thứ tự trên đề (không trộn câu, không trộn phương án), ô tròn A, B, C… (`radiogroup` / `checkbox`), Đ / S cho đúng sai, ô chữ cho trả lời ngắn; nút "tr. N" mở trang của câu trong PDF. Phím mũi tên chuyển giữa các ô, Space / Enter tô, Delete xoá. Vùng chạm ≥ 44px dưới 640px.
+- Nộp và xem lại như thi thử thường (chấm ở server, công tắc). Xem lại khi công tắc bật tô ô đúng / sai, "Đáp án: …", giải thích; tắt thì chỉ lựa chọn của mình, không ô nào có dấu đúng. "Làm lại câu sai (N)" (công tắc bật) mở một bài thi mới trên câu sai + bỏ trống (tính vào giới hạn thi).
 
 ### 3.5 Bài học
 
@@ -104,6 +117,8 @@ Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh th
 
 ### 3.7 Admin: soạn quiz
 
+- **Tab Cài đặt** (batch E): chọn chế độ (Cả hai · Chỉ luyện tập · Chỉ thi thử, mỗi lựa chọn có gợi ý); quiz "cả hai" có ghi chú "luyện tập vẫn cho xem đáp án, muốn giữ kín thì chọn Chỉ thi thử"; chuyển một quiz đã có lượt làm sang Chỉ thi thử thì cảnh báo không thu hồi được đáp án đã lộ. Công tắc "Sau khi nộp bài thi: cho xem đáp án và giải thích" (ẩn với quiz chỉ luyện tập) và "Chỉ tài khoản được thi" (mặc định bật với quiz chỉ thi thử / đề PDF). Tab **Đề PDF** (chỉ hiện khi quiz có đề PDF): xem / thay / gỡ file đề, mở trình nhập đề PDF. Tab **Thống kê** của quiz kín lấy câu sai từ phiên thi, thêm dòng đếm bài nộp trễ / làm khi mất mạng khi có.
+- Trình soạn câu: nút chèn ảnh (tải vào thư mục của quiz, chèn `![…](asset:tên)`), xem trước vẽ ảnh và Mermaid; lời giải của quiz chỉ thi gọi ảnh dùng chung thì cảnh báo `W_SHARED_EXPLANATION_ASSET`.
 - Cột trái: danh sách phần (kéo thả, đổi tên, thêm).
 - Giữa: danh sách câu của phần, ô tìm, lọc (loại, thẻ, ⚠️ có cờ), chọn nhiều để chuyển phần / xoá / gắn thẻ.
 - Phải (hoặc modal trên mobile): trình soạn câu: đề (CodeMirror Markdown + xem trước), phương án (kéo thả, đánh dấu đúng bằng ô tích/radio theo loại), giải thích, thẻ, độ khó, nguồn, khoá thứ tự.
@@ -111,7 +126,15 @@ Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh th
 
 ### 3.8 Admin: wizard nhập bằng AI
 
-Thanh bước 1–7 (xem [08](08-ai-import-assistant.md)). Bước 3 là quan trọng nhất về trải nghiệm: nút Copy to, đổi thành "Đã copy ✓", hướng dẫn ngắn có ảnh minh hoạ cách đính kèm file trong Claude.
+Thanh bước 1–7 (xem [08](08-ai-import-assistant.md)). Bước 3 là quan trọng nhất về trải nghiệm: nút Copy to, đổi thành "Đã copy ✓", hướng dẫn ngắn cách đính kèm file vào AI (không gắn với một nhà cung cấp, D-54). Bước 1 có ô lựa chọn dẫn sang đề thi PDF và trang onboarding. Bước Kiểm tra có bảng "Ảnh cần tải lên" (đối chiếu danh sách AI ghi với các `asset:`, tải ảnh vào thư mục của quiz, đổi tên khi trùng ảnh của mục khác).
+
+### 3.8b Admin: nhập đề thi PDF (batch E, D-53)
+
+Route `/admin/import/paper`, sáu bước trên URL: **PDF** (chọn file ≤ 50 MB, đọc số trang bằng pdf.js) → **Prompt** (mẫu `pdf-exam-key`) → **Dán** bảng đáp án SVAF → **Kiểm tra** (lỗi / cảnh báo SVAF, bảng "Trang đáp án": file còn `answerPages` thì **chặn Lưu** cho tới khi bấm "Bỏ các trang này" (pdf-lib, chạy trên máy, chunk lười) hoặc tích xác nhận) → **Xem trước** (PDF cạnh phiếu trả lời) → **Lưu** (tạo mục nháp → chế độ "chỉ thi thử" → tải PDF → gắn đề → nhập đáp án; xong có "Hoàn tác" như wizard). Bản nháp (trừ file PDF, không bao giờ vào localStorage) giữ trên máy theo phạm vi `?item=` / `?space=`, tách khỏi nháp của wizard.
+
+### 3.9 Admin: "Hướng dẫn AI của bạn" (Phase 7, D-54)
+
+Route `/admin/agent` (nav "AI của bạn", thẻ ở trang Tổng quan, liên kết ở bước Copy prompt của wizard). Bốn bước trên một trang: **1. Chọn việc** (8 mục tiêu chia ba nhóm: Quiz, Bài học, Đề thi PDF và file PDF; `?goal=`) → **2. Tuỳ chọn** (form của mẫu, bỏ tuỳ chọn mục tiêu cố định) → **3. Copy prompt** (lời dặn chung + thân mẫu, ≤ 24 000 ký tự để dán được nguyên văn) → **4. Đưa kết quả về**: mục tiêu quiz / bài học mở wizard ở bước Dán; "bảng đáp án cho đề PDF" và "tạo đề thi PDF kèm đáp án" mở trình nhập đề PDF; "tạo file PDF để đọc" trỏ tới tab Mục của không gian để thêm mục PDF. AI trả "KHÔNG TẠO ĐƯỢC PDF" thì trang gợi ý mục tiêu thay thế (bài học / soạn câu hỏi). Không có lời gọi API nào.
 
 ## 4. Hệ thống thành phần
 
@@ -141,7 +164,7 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 - Hai ngôn ngữ: tiếng Việt (mặc định, nạp sẵn) và tiếng Anh (Phase 6, [D-49](12-decisions.md)). Từ điển `en` cùng cấu trúc part (`src/i18n/en/`), kiểu `Record<TranslationKey, string>` nên thêm khoá `vi` mà quên `en` là `tsc` hỏng; tải lười thành chunk riêng. Hướng dẫn dịch + bảng thuật ngữ: `src/i18n/en/TRANSLATING.md`.
 - Chọn ngôn ngữ: nút "Tiếng Việt / English" ở chân trang (cả khách) và mục đổi ngôn ngữ trong menu tài khoản; lựa chọn lưu ở `localStorage['sv.lang']`, lần đầu vào gợi ý theo ngôn ngữ trình duyệt. `<html lang>` đổi theo. Đổi ngôn ngữ dựng lại giao diện tại chỗ (URL, đăng nhập giữ nguyên); trang có thay đổi chưa lưu thì hỏi trước.
 - Số nhiều tiếng Anh viết trong chuỗi: `{count|# question|# questions}`. Ngày giờ, số qua `lib/format.ts` theo ngôn ngữ đang hiển thị (`vi-VN` / `en-GB`). Không gọi `t()` ở cấp module (chuỗi sẽ không đổi theo ngôn ngữ).
-- Không dịch: nội dung người dùng, mẫu prompt AI và tên mẫu, định dạng SVQF / SVLF, từ khoá gõ cho Claude ("tiếp", "trích quiz"), ảnh chụp trong /help. Trang /help có đủ hai ngôn ngữ (các mục là chuỗi `t()`).
+- Không dịch: nội dung người dùng, mẫu prompt AI và tên mẫu, định dạng SVQF / SVLF / SVAF, từ khoá gõ cho Claude ("tiếp", "trích quiz"), ảnh chụp trong /help. Trang /help có đủ hai ngôn ngữ (các mục là chuỗi `t()`).
 - Chuỗi tiếng Anh thường dài hơn: kiểm ở 375px cả hai theme sau khi thêm chuỗi (nút, tab, nhãn huy hiệu không được tràn hay bị cắt).
 - Font: system stack (`"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`) như `nmthck1`, hiển thị tiếng Việt tốt, không tải font ngoài. KaTeX dùng font riêng của nó (tải lười).
 - Văn phong: ngắn, thân thiện, xưng "bạn". Nút là động từ ("Bắt đầu", "Lưu", "Mở khoá"). Tiếng Anh: sentence case, gọi người dùng là "you".

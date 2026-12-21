@@ -80,7 +80,8 @@ $$;
 Từ migration 011 (Phase 6, D-36) có hai bậc quyền sửa:
 
 - `can_edit_space(id)` = `is_admin()` hoặc (`is_editor()` và (là `owner_id` hoặc có `space_members.role = 'editor'`)). Sửa nội dung: mục, quiz, bài học, ảnh, file, thông tin chung của không gian.
-- `can_manage_space(id)` = `is_admin()` hoặc (`is_editor()` và là `owner_id`). Thêm quyền đổi mức truy cập (`visibility`, `listed`, `status`, `members_skip_password`, `grant_ttl`), đặt mật khẩu, xuất bản, chuyển không gian vào thùng rác / xoá hẳn không gian, quản lý thành viên, nhân bản cả không gian hoặc chép mục sang không gian khác (022), tạo mã mời gắn không gian.
+- `can_manage_space(id)` = `is_admin()` hoặc (`is_editor()` và là `owner_id`). Thêm quyền đổi mức truy cập (`visibility`, `listed`, `status`, `members_skip_password`, `grant_ttl`), đặt mật khẩu, xuất bản, chuyển không gian vào thùng rác / xoá hẳn không gian, quản lý thành viên, nhân bản cả không gian hoặc chép mục sang không gian khác (022), tạo mã mời gắn không gian, bật / tắt công tắc "cho phép nhân bản" (`spaces.allow_duplicate`, 025).
+- `can_duplicate_from(id)` (025, nội bộ; RPC `can_duplicate_space` cho giao diện) = `can_manage_space(id)` hoặc (`allow_duplicate` và `can_edit_space(id)`). Quyết định ai nhân bản được mục / cả không gian (§8.5, D-55).
 
 `is_editor()` đọc vai trò mỗi lần gọi, nên hạ vai trò hoặc khoá tài khoản là mất quyền ngay, kể cả khi JWT còn hạn.
 
@@ -147,8 +148,13 @@ Khách gõ mật khẩu ở trang khoá
 | `annotations`: dấu trang, tô sáng, ghi chú (Phase 6) | ❌ (khách lưu trên máy) | ❌ | của mình, chỉ khi còn xem được mục | như thành viên | của mình; **không** đọc của người khác (D-39) |
 | `invite_codes`, `invite_redemptions` | ❌ | ❌ | ❌ | ❌ | ✅ |
 | `site_settings` công khai (tên, mô tả) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Cột `questions.answer`, `questions.explanation_md` (023) | ❌ (thu quyền cột; chỉ qua RPC) | ❌ | ❌ | ❌ (người sửa được đọc qua `get_quiz_content('edit')` / `get_quiz`) | ❌ (như editor) |
+| Đáp án + lời giải của quiz cho luyện tập (023) | qua `get_quiz_content('practice')` khi xem được quiz | như khách | như khách | như khách; mọi quiz 🗂 | ✅ |
+| Đáp án + lời giải của quiz kín (chỉ thi, đề PDF) | chỉ sau khi nộp, công tắc `showExplanationInExam` bật, câu có trong lần nộp (§10) | như khách | như khách | như khách; ✅ nếu 🗂 | ✅ |
+| Ảnh chỉ nằm ở lời giải của quiz kín (024) | như đáp án quiz kín: `readable_exam_assets` theo phiên + bí mật | như khách | phiên đã nộp của mình (`quiz_asset_allowed`) | như thành viên; ✅ nếu 🗂 | ✅ |
+| `exam_sessions`, `exam_rate`, `question_asset_refs` (023) | ❌ | ❌ | ❌ (phiên của mình chỉ qua RPC) | ❌ | ❌ (RLS bật, không policy, không cấp) |
 
-"Nội dung" gồm: `items`, `quizzes`, `quiz_sections`, `questions`, `lessons`, `item_files`, `assets`, và file trong bucket `content`.
+"Nội dung" gồm: `items`, `quizzes`, `quiz_sections`, `questions` (trừ hai cột đáp án ở trên), `lessons`, `item_files`, `assets`, và file trong bucket `content`. Ảnh và file của quiz kín có thêm điều kiện ở §5.
 
 ### 4.2 Ghi
 
@@ -159,7 +165,8 @@ Khách gõ mật khẩu ở trang khoá
 | Sửa thông tin chung của không gian (P6) | ❌ | ❌ | ❌ | 🗂 (chủ hoặc cùng sửa) | ✅ |
 | Đổi `deleted_at` trực tiếp (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`; chỉ qua RPC thùng rác của 015, quyền do RPC đó quyết) | ✅ |
 | Đổi mức truy cập, `listed`, đặt mật khẩu, xuất bản, xoá hẳn không gian (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
-| Nhân bản cả không gian, chép mục sang không gian khác (P6, 022) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
+| Nhân bản mục (cùng hoặc khác không gian) hoặc cả không gian (P6, 025) | ❌ | ❌ | ❌ | chủ không gian; người cùng sửa chỉ khi công tắc `allow_duplicate` bật (§8.5) | ✅ |
+| Bật / tắt công tắc "cho phép nhân bản" (025) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
 | Đổi `owner_id`, `sort_order`, thứ tự không gian (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`) | ✅ |
 | Thêm / đổi vai trò / gỡ thành viên không gian (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
 | Tạo mã mời gắn không gian (P6) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -171,6 +178,7 @@ Khách gõ mật khẩu ở trang khoá
 | Tạo / thu hồi mã mời | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Tự đăng ký bằng mã mời | ✅ (có mã hợp lệ) | — | — | — | — |
 | Ghi lượt làm bài (Phase 5) | ❌ | ❌ | của mình | của mình | của mình |
+| Thi quiz chấm ở server: `start_exam` / `submit_exam` (023) | ✅ nếu quiz cho khách thi (`examAccountsOnly`, §10.3); giới hạn theo mạng | như khách | ✅ (giới hạn theo tài khoản) | ✅ | ✅ |
 | Ghi `annotations` (Phase 6) | ❌ | ❌ | của mình, mục xem được; xoá qua `delete_my_annotations` kể cả khi đã mất quyền | như thành viên | như thành viên |
 | Sửa `site_settings` | ❌ | ❌ | ❌ | ❌ | ✅ |
 
@@ -185,9 +193,17 @@ File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự á
 
 - Quyền vẫn quyết ở Postgres: Edge Function `files` gọi các hàm trên bằng JWT của người dùng (không dùng `service_role` để kiểm quyền), được `true` mới ký URL presigned bằng khoá R2 (biến môi trường của function, không bao giờ tới trình duyệt).
 - Đọc file riêng tư: `files` action `sign-download` nhận tối đa 200 đường dẫn, trả URL hạn 1 giờ. Đẩy file: `sign-upload` trả URL PUT hạn 10 phút, đã khoá `Content-Type` và kiểm kích thước. Xoá: `delete`.
-- Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` trong cùng không gian cần quyền **sửa** nguồn (không chỉ xem); `duplicate_space` và `duplicate_item` sang không gian khác cần quyền **quản lý** nguồn (`can_manage_space`, migration `022_lockdown`): bản sao thuộc người gọi, nên người cùng sửa nhân bản được thì tự đổi được mức truy cập / xuất bản nội dung nháp của người khác. RPC tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
+- Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` (trong cùng không gian lẫn sang không gian khác) và `duplicate_space` cần `can_duplicate_from(nguồn)` (025, §8.5): công tắc `allow_duplicate` tắt (mặc định) thì chỉ chủ không gian / admin, bật thì người cùng sửa cũng được; đích vẫn cần quyền sửa. Lý do: bản sao thuộc người gọi, nên người cùng sửa nhân bản được thì tự đổi được mức truy cập / xuất bản nội dung nháp của người khác. RPC tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
 - Xoá file (`files` action `delete`, `can_delete_content_object`): như ghi, cộng thêm file của mục đã xoá hẳn (dọn file mồ côi). File của không gian hoặc mục **đang trong thùng rác** chỉ admin xoá được (022): xoá file là ghi nội dung (luật R3 ở §9), khôi phục xong thì dòng còn mà file mất.
 - URL đi qua Worker `studyvault-files` (`https://stvfiles.daongochuy.qzz.io`): `/o/<khoá>?X-Amz-*` chuyển nguyên request đã ký sang R2 và thêm CORS cho tên miền frontend và Deploy Preview; Worker từ chối khoá ngoài `studyvault/content|public`, khoá có `..` hoặc mã hoá lạ, request không có chữ ký. `/public/<đường dẫn>` cho ảnh công khai: Worker tự ký, cache ở edge, `Cache-Control: immutable` (tên file luôn có uuid nên không cần xoá cache).
+- **Đề PDF của quiz** (024, D-53): một dòng `item_files` của mục `quiz` (chỉ `application/pdf`, ≤ 50 MB), đọc theo `can_view_item` như mục `pdf`. Gỡ bằng RPC `remove_quiz_paper` (người sửa được).
+- **Ảnh của quiz kín bí mật theo nội dung** (024, D-52). Trigger trên `questions` duy trì `question_asset_refs` (ảnh nằm ở đề, phương án hay lời giải). Hàm nội bộ `quiz_asset_allowed(mục, tên)`:
+  - mục không phải quiz, quiz cho luyện tập, hoặc người gọi sửa được → như cũ (`can_view_item`);
+  - ảnh có trong đề / phương án → ai xem được quiz cũng đọc;
+  - ảnh **chỉ** ở lời giải → chỉ tài khoản có phiên thi đã nộp chứa câu đó, khi công tắc `showExplanationInExam` đang bật; khách dùng RPC `readable_exam_assets(phiên, bí mật, đường dẫn)` qua `files` `sign-download` với khoá thêm `exam: { session_id, secret }`;
+  - file chưa đăng ký trong thư mục quiz kín → chỉ người sửa được.
+
+  Áp ở `can_read_content_object` (nên phủ cả `sign-download` lẫn `copy`), policy `assets_select`, `get_lesson` (bài học gọi ảnh của mục khác) và danh sách `assets` trong payload của `get_quiz_content`. Phần còn hở: ảnh dùng chung (`_shared`) hoặc ảnh của mục khác mà lời giải quiz kín gọi tới vẫn đọc theo luật cũ (cảnh báo `W_SHARED_EXPLANATION_ASSET`, luồng quiz luôn tải ảnh vào thư mục của quiz; xem [10](10-security-and-privacy.md)).
 - Hàm đường dẫn (`valid_file_path`, `path_uuid`) chỉ nhận uuid chuẩn chữ thường; đường dẫn sai dạng trả `false`, không ném lỗi.
 - Ảnh bìa nằm ở vùng công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
 - Giới hạn: `content` 50 MB/file, MIME cho phép: `application/pdf`, `image/*` (png, jpeg, webp, gif, avif), `text/html`, `text/markdown`. `public` 5 MB, chỉ ảnh. Trang HTML tải qua Worker có header `Content-Security-Policy: sandbox`.
@@ -231,8 +247,8 @@ Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `S
 2. **`security definer` + `search_path = ''`** cho mọi hàm quyền. Gọi bảng bằng tên đầy đủ `public.xxx`.
 3. **Hàm `security definer` không được nhận id rồi trả dữ liệu mà không kiểm tra quyền.** Mọi RPC đọc nội dung phải tự gọi `can_view_*`.
 4. **View** vượt RLS theo mặc định. View nào cũng phải `with (security_invoker = true)`.
-5. **Đáp án không bí mật** (D-07). Đừng tốn công giấu cột `answer` khi luyện tập vẫn cần nó ở client. Nếu sau này cần thi thật thì làm chế độ riêng: chấm điểm bằng RPC, không gửi đáp án (xem backlog).
-   - Câu hỏi nhúng trong bài (P6-16, 020, D-46): `get_embedded_questions` trả cả đáp án, nhưng chỉ khi xem được bài học **và** quiz chứa câu (`can_view_item` cả hai, cùng không gian, quiz không trong thùng rác). Nhúng không mở rộng quyền xem quiz. Đáp án ẩn tới khi trả lời chỉ là giao diện.
+5. **Đáp án bí mật theo chế độ của quiz** (D-51 thay D-07, migration 023). Quiz cho luyện tập vẫn gửi đáp án về trình duyệt (luyện tập chấm ngay, offline được). Quiz kín (không cho luyện tập) chấm ở server, đáp án chỉ ra sau khi nộp và khi người soạn bật công tắc (§10). Cột `questions.answer` / `explanation_md` đã bị thu quyền đọc với `anon` / `authenticated` (REST, nhúng PostgREST, `/graphql/v1` đều bị chặn): mọi đường đọc đáp án phải là RPC kiểm `quiz_allows` / `quiz_is_secret`. Thêm RPC mới mà trả `answer` thì phải qua cùng luật.
+   - Câu hỏi nhúng trong bài (P6-16, 020, D-46, D-56): `get_embedded_questions` chỉ trả câu khi xem được bài học **và** quiz chứa câu (`can_view_item` cả hai, cùng không gian, quiz không trong thùng rác); câu của quiz kín → `{ref, missing: true}` với người không sửa được. Câu tham chiếu chấm bằng `check_embedded_answers` (≤ 50 câu, không ghi gì, chỉ khi quiz cho luyện tập). Nhúng không mở rộng quyền xem quiz. Bước 2 (sau ≥ 48 giờ) bỏ hẳn đáp án khỏi `get_quiz` / `get_embedded_questions` cho mọi người.
 6. **Ẩn danh không phải thành viên.** Mọi chỗ cần "đã đăng nhập" phải dùng `is_account()`, đừng dùng `auth.uid() is not null`.
 6b. **Đăng ký đang bật ở Supabase Auth** (mục 6.1). Đừng tắt "Allow new users to sign up" vì sẽ hỏng luôn đăng nhập ẩn danh. Đừng đọc vai trò từ `user_metadata`.
 7. Test RLS bằng **pgTAP** cho toàn bộ ma trận ở mục 4 (xem [testing-strategy](../plan/testing-strategy.md)). Đây là điều kiện để đóng Phase 1.
@@ -247,7 +263,8 @@ Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `S
 | Đổi `deleted_at` trực tiếp bằng UPDATE | ❌ (chỉ qua RPC thùng rác, migration 015) | ❌ | ✅ |
 | Mức truy cập, `listed`, `status`, `members_skip_password`, `grant_ttl` | ✅ | ❌ (`forbidden_field`) | ✅ |
 | `set_space_password`, `publish_space`, `trash_space` / `purge_space` (xoá hẳn không gian) | ✅ | ❌ (`forbidden`) | ✅ |
-| `duplicate_space`, `duplicate_item` sang không gian khác (022) | ✅ | ❌ (`forbidden`); `duplicate_item` trong cùng không gian thì được | ✅ |
+| `duplicate_space`, `duplicate_item` (cùng hoặc khác không gian, 025) | ✅ | chỉ khi `allow_duplicate` bật; tắt → `forbidden` detail `duplicate_disabled` | ✅ |
+| Bật / tắt `allow_duplicate` | ✅ | ❌ (`forbidden_field`, detail `allow_duplicate`) | ✅ |
 | `trash_item` / `restore_item` / `purge_item` (xoá hẳn mục) | ✅ | ✅ (như sửa nội dung, §9) | ✅ |
 | `add_space_member`, `set_space_member_role`, `remove_space_member` | ✅ (không gian trong thùng rác → `in_trash`, 022) | ❌ | ✅ |
 | Xem danh sách thành viên (`list_space_members`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (có đủ) |
@@ -274,6 +291,17 @@ Editor chỉ cùng sửa được khi tài khoản **vẫn** là editor: hạ v�
 - `/admin` cần editor hoặc admin; editor vào `/admin` được chuyển tới `/admin/spaces`. `/admin/users`, `/admin/invites`, `/admin/settings` chỉ admin (người khác thấy 404). `/admin/import` dùng chung cho admin và editor (thay phần "chỉ admin" của D-30).
 - Danh sách không gian của editor đọc qua `list_editable_spaces()` (`security invoker`, nên RLS quyết định); không gian cùng sửa có nhãn riêng.
 - Tab "Thành viên" (`?tab=members`) hiện cho người sửa được; chỉ chủ và admin thấy ô thêm, đổi vai trò, gỡ. Tab "Truy cập" với người cùng sửa hiện ở dạng chỉ đọc kèm ghi chú.
+
+### 8.5 Công tắc "cho phép nhân bản" (025, D-55)
+
+- Cột `spaces.allow_duplicate boolean not null default false`. Chỉ người quản lý (`can_manage_space`) đổi được: trigger `check_space_row` báo `forbidden_field` (detail `allow_duplicate`) cho người khác.
+- Tắt (mặc định): chỉ chủ không gian / admin nhân bản mục (kể cả chép trong cùng không gian) hoặc cả không gian. Người cùng sửa gọi `duplicate_item` / `duplicate_space` → `forbidden` với `detail = duplicate_disabled`. Người không sửa được nguồn vẫn nhận `forbidden` như trước (không có detail).
+- Bật: người cùng sửa (`can_edit_space`) cũng nhân bản được; đích vẫn cần `can_edit_space` + không gian còn sống, `duplicate_space` vẫn cần `can_create_space()`.
+- Bản sao không gian luôn có `allow_duplicate = false` (không chép công tắc).
+- Thứ tự kiểm của `duplicate_item`: mục nguồn không xem được → `not_found`; xem được mà không sửa được → `forbidden`; sửa được mà công tắc tắt → `forbidden` `duplicate_disabled`; rồi mới tới quyền ở đích và `in_trash`.
+- Giao diện đọc `can_duplicate_space(space_id)` để ẩn / hiện nút Nhân bản; tab Truy cập có công tắc (chỉ đọc với người cùng sửa).
+- **Công tắc là sự đồng ý, không phải bí mật.** Người cùng sửa vẫn đọc toàn bộ nội dung (`get_quiz_content('edit')`, `export_quiz`, `files` `copy` sang thư mục mình sửa được) và tự chép lại bằng tay được. Công tắc chỉ chặn đường tắt "một nút tạo bản sao thuộc mình".
+- Khi chạy 025 lên prod, người cùng sửa mất quyền nhân bản (kể cả trong cùng không gian) cho tới khi chủ bật công tắc.
 
 ## 9. Thùng rác 30 ngày (Phase 6, migration 015, D-42)
 
@@ -307,3 +335,54 @@ Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 
 - Xoá file R2 của không gian / mục đang trong thùng rác: chỉ admin (`can_delete_content_object`, 022). Người sửa được vẫn xoá được file của mục còn sống và file mồ côi của mục đã xoá hẳn.
 - Người cùng sửa được `purge_item` (D-42, chủ dự án duyệt): xoá hẳn mục không đợi 30 ngày. Rủi ro đã biết: người cùng sửa vốn sửa / xoá được nội dung mục còn sống mà không có bản khôi phục, nên chặn riêng `purge_item` không thêm được bao nhiêu bảo vệ; đổi thành `can_manage_space` nếu chủ dự án muốn chặt hơn.
 - Không client nào `DELETE` thẳng bảng `spaces` / `items` (migration `022_lockdown`: thu quyền, bỏ policy DELETE), kể cả admin và kể cả dòng đã ở thùng rác: xoá hẳn chỉ qua `purge_space` / `purge_item` / `purge_expired_trash`, để file R2 luôn vào `storage_gc_queue`.
+
+## 10. Chế độ quiz và chấm thi phía server (migration 023–024, D-51)
+
+### 10.1 Chế độ và "quiz kín"
+
+- Chế độ lấy từ `quizzes.settings.modes` có sẵn: `["practice"]` chỉ luyện tập, `["exam"]` chỉ thi, cả hai (mặc định khi không ghi). **Quiz kín** = quiz không cho luyện tập (`quiz_is_secret`): mọi quiz chỉ thi và mọi đề PDF mặc định (gắn đề PDF vào quiz chưa chọn chế độ thì ghi `modes: ["exam"]`).
+- Hàm nội bộ (không cấp cho client): `quiz_modes`, `quiz_allows(quiz, mode)`, `quiz_is_secret`, `quiz_reveal` (= `settings.showExplanationInExam`, mặc định tắt), `quiz_guest_allowed`.
+- Người sửa được quiz bỏ qua mọi luật chế độ (xem trước, soạn).
+
+| RPC | Quiz chỉ luyện tập | Cả hai | Quiz kín |
+| --- | --- | --- | --- |
+| `get_quiz_content(id, 'practice')` (đáp án + lời giải) | ✅ | ✅ | `forbidden` `mode_not_allowed:practice` |
+| `get_quiz_content(id, 'questions')` (đề không đáp án, `has_explanation`) | ✅ | ✅ | ✅ |
+| `get_quiz_content(id, 'edit')` | người sửa được | người sửa được | người sửa được |
+| `start_exam` / `submit_exam` | `forbidden` `mode_not_allowed:exam` | ✅ | ✅ |
+| `submit_attempt` mode `practice` | ✅ | ✅ | `forbidden` `mode_not_allowed:practice` |
+| `submit_attempt` mode `exam` (đường cũ) | `forbidden` `mode_not_allowed:exam` | ✅ (bước 2: `exam_server_only`) | `forbidden` `exam_server_only` |
+| `get_quiz` (đường cũ, ghi `ops_touch('legacy.get_quiz.viewer')`) | đủ đáp án | đủ đáp án (bước 2: không đáp án) | `answer` / `explanation_md` null |
+| `export_quiz` | ✅ | ✅ | `forbidden` `secret_quiz` |
+| Câu nhúng tham chiếu | chấm được | chấm được | `missing` |
+
+Mọi từ chối mới dùng mã `forbidden` (42501) với lý do ở `detail`, để hàng đợi gửi lại của frontend cũ (chỉ bỏ `not_found` / `invalid_input` / `too_large` / `forbidden`) không kẹt.
+
+### 10.2 Thi và xem lại
+
+- Người học nhận đề không đáp án, mở phiên `start_exam` (tài khoản: `client_id`; khách: bí mật 64 hex do trình duyệt sinh, server chỉ lưu sha256, idempotent theo bí mật). Nộp bằng `submit_exam` (≤ 500 câu mỗi lần; các phần `final: false` chỉ lưu, không trả điểm). Server chấm bằng `progress_grade` (giữ khớp bộ mẫu chấm 013).
+- Câu không thuộc quiz bị bỏ khi mở phiên; nộp câu ngoài phiên bị bỏ qua. Nộp trễ (quá `deadline_at` + 2 phút) và phiên tạo muộn khi làm offline vẫn được chấm nhưng ghi cờ `late` / `time_unverified` (vào `attempts.config`, `quiz_stats.exam_flags` đếm cho người soạn). Phiên mở quá 7 ngày → `expired`.
+- **Sau khi nộp, công tắc `showExplanationInExam`** (đọc mỗi lần xem, không chụp lúc nộp):
+  - bật → đáp án, lời giải, đúng / sai từng câu, điểm từng phần và ảnh lời giải của **mọi câu trong lần nộp, kể cả câu bỏ trống** (chủ dự án chốt 2026-12-21);
+  - tắt → chỉ điểm tổng và lựa chọn của mình, không đúng / sai từng câu.
+
+  Bật lại thì lộ, tắt lại thì ẩn (trang xem lại `get_exam_review`, ngân hàng câu hỏi `my_revealed_answers`). URL ảnh đã ký trước đó còn hạn tới 1 giờ.
+- Ngân hàng câu hỏi của quiz kín: tài khoản chỉ thấy đáp án của câu đã xuất hiện trong một lần nộp nào đó của chính mình (`my_revealed_answers`, chỉ `is_account()`); khách dựng từ `get_exam_review` của các phiên mà trình duyệt còn giữ bí mật. Với quiz "cả hai", ngân hàng theo công tắc chỉ là luật giao diện (luyện tập đã cho xem đáp án), không phải ranh giới bí mật.
+- Quiz kín không ghi `question_stats`, không có câu sai / ôn tập ngắt quãng (các RPC trả rỗng, không lỗi); thống kê câu sai cho người soạn lấy từ `exam_sessions`. Lượt `attempts` của quiz kín không lưu đáp án từng câu (`answers = []`).
+- `delete_my_progress` xoá cả phiên thi của mình nhưng **không** xoá `exam_rate` (không reset được giới hạn).
+- Khách mất bí mật (xoá dữ liệu trình duyệt) hoặc mất phiên ẩn danh ở không gian mật khẩu thì mất trang xem lại. **Mọi phiên khách (đã nộp hay chưa) bị xoá 12 giờ sau khi tạo** (`guest_keep_h`, chủ dự án chốt và duyệt 2026-12-22, D-57; đề xuất 023b xoá sau 180 ngày vẫn bị từ chối); sau đó trang xem lại / ngân hàng của khách báo `not_found` và bản lưu trên máy cũng bỏ (hết hạn 12 giờ sau lúc nộp (giờ server)). Job `studyvault-prune-exams` chạy mỗi giờ (phút 40): xoá phiên khách > 12 giờ, phiên tài khoản dở > 30 ngày, bộ đếm > 2 ngày; phiên tài khoản đã nộp không đụng.
+
+### 10.3 Khách và giới hạn
+
+- Khoá cài đặt `examAccountsOnly`: ghi rõ thì theo nó; không ghi thì quiz kín mặc định **chỉ tài khoản**, quiz cho luyện tập mở cho khách. Người soạn mở quiz kín cho khách được. Khách bị chặn → `forbidden` `accounts_only`.
+- Mọi con số nằm ở `exam_limits()`; bộ đếm ở `exam_rate`, khoá = sha256(muối ngày UTC ‖ danh tính ‖ phụ), IP lấy như `record_view` (021) nhưng IPv6 theo /48, không có IP thì chung thùng `noip`. Quá trần → `rate_limited` (detail = số giây tới khi thử lại).
+- **Khách** = không phải `is_account()` (chưa đăng nhập hoặc phiên ẩn danh). Khách chỉ có **một trần** (D-57, 2026-12-22): 10 phiên thi mỗi mạng trong 24 giờ trượt, mọi quiz cộng chung. Mọi đường tạo phiên đều tính (`start_exam` và phiên tạo muộn lúc nộp); nộp không tính thêm. Đếm theo thùng mỗi giờ (`guest_net_24h`), cộng 24 thùng gần nhất; mỗi lần ghi cả khoá muối hôm nay và muối ngày mai để qua nửa đêm UTC vẫn đếm đủ. Giao diện báo "Khách chỉ làm được 10 bài thi mỗi ngày", mời đăng nhập.
+
+| Phạm vi | Trần |
+| --- | --- |
+| Tài khoản, mọi quiz | 30 phiên mới / phút; ≤ 20 phiên dở (phiên dở cũ nhất bị xoá) |
+| Tài khoản, mỗi quiz kín | 20 lần thi / ngày (đếm lúc mở và lúc nộp) |
+| Khách, mỗi mạng (hoặc thùng `noip`) | 10 phiên / 24 giờ trượt, mọi quiz cộng chung |
+| Mỗi phiên | ≤ 2000 câu, ≤ 500 câu mỗi lần nộp, ≤ 20 lần lưu nháp, phiên khách ≤ 256 KB lựa chọn; phiên khách bị xoá sau 12 giờ |
+
+Rủi ro còn lại (điểm tổng là "máy dò" khi công tắc tắt, dò đáp án bằng một lần nộp trắng khi công tắc bật, NAT trường học dùng chung trần khách, ảnh dùng chung) ghi ở [10 §4c](10-security-and-privacy.md#4c-chấm-thi-phía-server-batch-e-2026-12-21).

@@ -10,7 +10,7 @@ Chủ dự án đã trả lời tất cả ngày 2026-12-18. Câu nào khác đ�
 | Q-04 | Tên miền: `studyvault-441.netlify.app` hay domain riêng? | Bắt đầu với subdomain Netlify, gắn domain riêng khi có | 0 | **Domain riêng ngay:** frontend `studyvault.daongochuy.qzz.io`, API `stvapi.daongochuy.qzz.io`. Xem D-25 |
 | Q-05 | Có cần vai trò `editor` (cộng tác viên soạn bài) ngay không? | **Chưa.** Schema có sẵn, giao diện làm ở Phase 6 | 6 | Theo đề xuất |
 | Q-06 | Admin có được xem tiến độ của **từng** người học không? | **Không**, chỉ số tổng hợp. Nếu cần (kèm cặp bạn học) thì thêm quyền "chia sẻ tiến độ" do người học tự bật | 5 | **Xem được từng người.** Xem D-20 |
-| Q-07 | Gọi Claude API trực tiếp trong web (tốn phí theo token) có cần không? | **Để sau MVP.** Dùng copy-paste trước, đo xem có vướng không | 7 | Theo đề xuất |
+| Q-07 | Gọi Claude API trực tiếp trong web (tốn phí theo token) có cần không? | **Để sau MVP.** Dùng copy-paste trước, đo xem có vướng không | 7 | Theo đề xuất. **2026-12-21: không làm**, Phase 7 thành trang dựng prompt cho AI của người dùng. Xem D-54 |
 | Q-08 | Trang cũ trên GitHub Pages (`trietgk1`, `nmthck1`) xử lý thế nào khi có StudyVault? | Giữ nguyên trang cũ; thêm banner "Bản mới ở StudyVault" + link sau khi chuyển xong | 4 | Theo đề xuất |
 | Q-09 | Dùng một project Supabase hay tách staging / prod? | **Tách hai** (gói miễn phí cho 2 project). Staging dùng cho Deploy Preview | 0 | **Một project (prod).** Migration là file SQL đánh số chạy trong SQL Editor như shiftboard, để người sau cài lại chỉ cần làm theo. Xem D-17, D-19 (cách chạy đổi ở D-27) |
 | Q-10 | PDF > 50 MB (giới hạn gói miễn phí) thì sao? | Nén trước khi upload (hướng dẫn trong /help); hoặc tách file. Không nâng gói ở MVP | 4 | Theo đề xuất |

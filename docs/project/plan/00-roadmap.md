@@ -14,14 +14,14 @@ Kế hoạch thực hiện dựa trên [baseline](../baseline/00-index.md). Mỗ
 | — | **🚀 MVP release** | Chuyển `trietgk1` + `nmthck1` sang, chia sẻ cho bạn học | 0–4 | |
 | [5](phase-5-progress.md) | Tiến độ học | Lượt làm bài, câu sai, `/me` đồng bộ mọi thiết bị | MVP | M |
 | [6](phase-6-polish.md) | Hoàn thiện | PWA, tìm kiếm, nhật ký, editor, `restricted`, chế độ trang A4, OG | MVP | L |
-| [7](phase-7-claude-api.md) | Claude API (tuỳ chọn) | Tạo quiz từ PDF ngay trong web | 3 | M |
+| [7](phase-7-agent-onboarding.md) | Onboarding your agent | Trang `/admin/agent` dựng prompt cho AI của người dùng (mọi nhà cung cấp): quiz, bài học, đáp án đề PDF, file PDF (D-54, thay kế hoạch Claude API) | 3 | M |
 
 Cỡ: S ≈ vài buổi · M ≈ 1–2 tuần · L ≈ 2–4 tuần, tính cho một người làm bán thời gian. Chỉ để so sánh tương đối.
 
 ```
 Phase 0 ─► Phase 1 ─┬─► Phase 2 ─► Phase 3 ─┐
                     └─► Phase 4 ────────────┴─► MVP ─► Phase 5 ─► Phase 6
-                                                          Phase 3 ─► Phase 7 (tuỳ chọn)
+                                                          Phase 3 ─► Phase 7 (onboarding)
 ```
 
 ## 2. Mốc

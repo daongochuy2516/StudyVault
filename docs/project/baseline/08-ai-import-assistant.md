@@ -5,15 +5,15 @@
 Admin có tài liệu gốc (PDF đề cương, ảnh chụp đề, file Word, slide bài giảng). Thay vì gõ tay hoặc viết HTML:
 
 ```
-1. Web đưa sẵn một PROMPT MẪU, đã điền tuỳ chọn và đặc tả định dạng
-2. Admin dán prompt + đính kèm tài liệu vào Claude (claude.ai, app, hoặc Claude Project)
-3. Claude trả về nội dung đúng định dạng SVQF (quiz) hoặc SVLF (bài học)
-4. Admin dán kết quả ngược vào web
+1. Web đưa sẵn một PROMPT MẪU, đã điền tuỳ chọn và đặc tả định dạng (đầu prompt là lời dặn chung AGENT_PREAMBLE)
+2. Người soạn dán prompt + đính kèm tài liệu vào trợ lý AI của mình (bất kỳ AI nào đọc được file đính kèm)
+3. AI trả về SVQF (quiz), SVLF (bài học), SVAF (bảng đáp án đề PDF, §4.8) hoặc một file PDF (§4.9)
+4. Người soạn dán kết quả ngược vào web (file PDF thì tải lên thành mục PDF / đề thi PDF)
 5. Web bóc JSON/Markdown → kiểm tra → liệt kê lỗi/cảnh báo → xem trước → lưu
-6. Có lỗi: sửa tại chỗ, hoặc bấm "Tạo prompt sửa lỗi" → dán lại cho Claude
+6. Có lỗi: sửa tại chỗ, hoặc bấm "Tạo prompt sửa lỗi" → dán lại cho AI
 ```
 
-MVP **không gọi API**: không tốn phí, không cần khoá, dùng được gói Claude sẵn có, và Claude trên claude.ai đọc được PDF/ảnh trực tiếp. Gọi API ngay trong web là [Phase 7](../plan/phase-7-claude-api.md), tuỳ chọn.
+**Không gọi API** (D-10, D-54): không tốn phí, không cần khoá, dùng được gói AI người dùng đang có. Phase 7 không còn là "gọi Claude API" mà là trang "Hướng dẫn AI của bạn" (§5.2, [phase-7](../plan/phase-7-agent-onboarding.md)). Prompt và lời dặn chung không nêu tên nhà cung cấp nào; tên chỉ xuất hiện ở ghi chú cách cài đầu file hướng dẫn, ở mục mẹo của trang onboarding và ở gói Skill (định dạng của một nhà cung cấp).
 
 Tên trong giao diện: **"Nhập bằng AI"**. Trong code: `features/import`, mẫu prompt ở `src/ai/templates/`.
 
@@ -23,9 +23,9 @@ Route `/admin/import?item=<itemId>` (mở từ nút "Nhập bằng AI" của m�
 
 | Bước | Màn hình | Chi tiết |
 | --- | --- | --- |
-| 1. Chọn mẫu | Thẻ các mẫu (mục 4) | Mỗi thẻ: dùng khi nào, cần đính kèm gì, ví dụ đầu ra |
+| 1. Chọn mẫu | Thẻ các mẫu (mục 4) | Mỗi thẻ: dùng khi nào, cần đính kèm gì, ví dụ đầu ra. Ô lựa chọn dẫn sang trình nhập đề thi PDF (`/admin/import/paper`) và trang onboarding |
 | 2. Tuỳ chọn | Form sinh từ khai báo của mẫu | Số câu, độ khó, ngôn ngữ, có giải thích, giữ thứ tự gốc, chia phần theo…, tên phần, thẻ mặc định |
-| 3. Copy prompt | Khung prompt (chỉ đọc, xem được) + nút **Copy** lớn + hướng dẫn 3 bước có ảnh | "Mở Claude → Đính kèm tài liệu → Dán prompt → Gửi". Link mở claude.ai ở tab mới. Gợi ý: tài liệu dài thì Claude sẽ trả nhiều lô, gõ "tiếp" để lấy lô sau |
+| 3. Copy prompt | Khung prompt (chỉ đọc, xem được) + nút **Copy** lớn + hướng dẫn ngắn | "Mở AI của bạn → Đính kèm tài liệu → Dán prompt → Gửi". Prompt có `AGENT_PREAMBLE` ở đầu (như trang onboarding). Gợi ý: tài liệu dài thì AI sẽ trả nhiều lô, gõ "tiếp" để lấy lô sau. Liên kết sang `/admin/agent` |
 | 4. Dán kết quả | Ô CodeMirror lớn. Dán nhiều lần được (mỗi lô thêm vào danh sách "Lô 1, Lô 2…") | Bóc và kiểm tra ngay khi dán (debounce 300 ms) |
 | 5. Kiểm tra | Bảng câu hỏi: mỗi dòng có trạng thái ✅ / ⚠️ / ⛔, lọc "chỉ có vấn đề" | Bấm dòng để sửa tại chỗ. Nút **Sửa tự động** cho cảnh báo sửa được (bỏ tiền tố "A.", bật `lockOptions`). Nút **Tạo prompt sửa lỗi** |
 | 6. Xem trước | Chính trình làm quiz / trình đọc bài học, dữ liệu chưa lưu | |
@@ -38,10 +38,11 @@ Bản nháp của wizard (mẫu, tuỳ chọn, các lô đã dán) lưu `localSt
 ```ts
 // src/ai/templates/types.ts
 export type PromptTemplate = {
-  id: 'quiz-extract' | 'quiz-generate' | 'quiz-solve' | 'lesson-convert' | 'lesson-solve-exam';
+  id: 'quiz-extract' | 'quiz-generate' | 'quiz-solve' | 'lesson-convert' | 'lesson-solve-exam'
+    | 'pdf-exam-key' | 'pdf-document';          // batch E
   version: number;              // tăng khi sửa nội dung prompt
-  output: 'svqf' | 'svlf';      // TemplateOutput: wizard biết mẫu sinh quiz hay bài học
-  outputVersion: 1 | 2;         // SVQF_VERSION (1) hoặc SVLF_VERSION (2), theo output
+  output: 'svqf' | 'svlf' | 'svaf' | 'pdf';   // TemplateOutput: quiz, bài học, bảng đáp án đề PDF, file PDF
+  outputVersion: 1 | 2;         // SVQF_VERSION (1), SVLF_VERSION (2), SVAF_VERSION (1)
   title: string; description: string; attachHint: string;
   options: TemplateOption[];    // khai báo form ở bước 2
   body: string;                 // thân mẫu có chỗ trống {{tên}} (admin ghi đè được, P6-08)
@@ -51,7 +52,8 @@ export type PromptTemplate = {
 };
 ```
 
-- Mỗi mẫu là một file `.ts`. Phần đặc tả định dạng dùng chung lấy từ `src/ai/templates/specs.ts` (`SPEC_SVQF`, `SPEC_SVLF`), để mọi mẫu nói cùng một thứ.
+- Mỗi mẫu là một file `.ts`. Phần đặc tả định dạng dùng chung lấy từ `src/ai/templates/specs.ts` (`SPEC_SVQF`, `SPEC_SVLF`, `SPEC_SVAF`, `SPEC_PDF`; các luật nhỏ `RULE_MERMAID`, `RULE_JSON_BACKSLASH`, `ruleImages`… viết một lần rồi ghép), để mọi mẫu nói cùng một thứ.
+- Phiên bản hiện tại (batch E): `quiz-extract` v4, `quiz-generate` v5, `quiz-solve` v4, `lesson-convert` v4, `lesson-solve-exam` v4, `pdf-exam-key` v1, `pdf-document` v1; `AGENT_PREAMBLE` v1. Mẫu quiz thêm luật hình (bảng / Mermaid / ảnh `asset:`, không chép TikZ, danh sách "Ảnh cần tải lên", 07 §1.8) và luật dấu `\` trong JSON.
 - Danh mục (`src/ai/templates/index.ts`): `QUIZ_TEMPLATES`, `LESSON_TEMPLATES`, `ALL_TEMPLATES`, `templatesFor(output)`, `findTemplate(id)` (mọi mẫu). Wizard dùng `TEMPLATES` / `getTemplate(id)`, hiện chỉ gồm mẫu quiz vì wizard mới đọc SVQF; P4-21 chuyển sang lọc `ALL_TEMPLATES` theo `output`.
 - Test (Vitest): với mỗi mẫu, `render()` với tuỳ chọn mặc định không còn `{{…}}` chưa điền, và `example` qua được schema zod. Đổi định dạng mà quên sửa prompt là test đỏ.
 - Test thêm: `render(opts) === fillTemplate(body, vars(opts))`, và tập khoá của `vars()` đúng bằng tập chỗ trống của `body`.
@@ -290,9 +292,24 @@ Nhắc lại quy tắc: {{SPEC_SVQF_RULES_SHORT}}
 
 Khi dán kết quả sửa vào, web **thay** các câu trùng (`key` của phần + `n`) thay vì thêm mới.
 
-## 5. Claude Project instructions (F-69)
+### 4.8 `pdf-exam-key`: bảng đáp án cho đề thi PDF (batch E, D-53)
 
-Nút "Tải hướng dẫn cho Claude Project" sinh file `studyvault-claude-instructions.md` (`src/ai/instructions.ts`, hướng dẫn v5; mẫu quiz v3 thêm quy tắc `\$`; v5: SVLF v2, dòng "làm bài học" của bảng lệnh nói khi nào thêm câu hỏi nhúng `:::quiz`) gồm: vai trò, toàn bộ `SPEC_SVQF` + `SPEC_SVLF`, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5, "giải đề tự luận" → 4.6). Admin tạo một Project trên claude.ai, dán file vào phần instructions. Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn, không phải copy prompt mỗi lần.
+- Dùng khi đã có đề thi dạng PDF. AI chỉ lập bảng đáp án SVAF theo số câu in trên đề ([07 §3](07-content-formats.md#3-svaf-v1-bảng-đáp-án-đề-pdf)), không chép đề / phương án.
+- Tuỳ chọn: **Đáp án** (`answerSource`: lấy từ đề / bảng đáp án đính kèm, hoặc tự giải cả đề, câu không chắc ghi `confidence: "low"`), **Lời giải** (`withExplanation`: không / ngắn / từng bước), ngôn ngữ của đề, cỡ lô.
+- Quy tắc chính: `n` là số in trên đề, đề đánh số lại ở mỗi phần thì mỗi phần một `section`; câu đúng / sai có ý a)…d) thì mỗi ý là một câu `true_false` với `label` `1a`, `1b`…; `count` = số câu phải có trong phần; `page` là trang trong file (trang đầu = 1); `answerPages` = trang có bảng đáp án / lời giải; file nhiều mã đề thì hỏi lại, mỗi lần một mã.
+- Kết quả dán vào trình nhập đề PDF (`/admin/import/paper`), không phải wizard thường. Prompt sửa lỗi của bảng đáp án nhắc `SPEC_SVAF_RULES_SHORT`.
+
+### 4.9 `pdf-document`: AI tạo file PDF (batch E, D-54)
+
+- Tuỳ chọn **Loại file** (`kind`): "Tài liệu để đọc" hoặc "Đề thi kèm đáp án"; cách viết (giữ sát / tóm tắt ôn thi / giải thích kỹ), số câu của đề (1–200), ngôn ngữ.
+- Đặc tả `SPEC_PDF`: một file PDF A4 dọc, lề 2 cm, chữ 11–12 pt, có số trang (dài hơn 10 trang thì có mục lục, bookmark), chữ thật chọn được, phông đủ dấu tiếng Việt (Noto, DejaVu; LaTeX thì XeLaTeX / LuaLaTeX + fontspec), công thức và hình TikZ dựng thành hình, ≤ 50 MB, tên file không dấu nối `-`; sau file ghi "Đã tạo: <tên> (<n> trang)" rồi `HẾT`.
+- AI không tạo được file (không có công cụ tạo / gửi file) thì trả đúng một dòng **`KHÔNG TẠO ĐƯỢC PDF`** rồi dừng, không gửi LaTeX / HTML thay thế. Trang onboarding khi đó gợi ý mục tiêu thay thế (bài học SVLF cho tài liệu đọc, soạn câu hỏi cho đề thi).
+- Đề thi: trong file không có đáp án hay lời giải; câu "Câu 1.", phương án "A."…; sau dòng "Đã tạo" AI gửi bảng đáp án SVAF (`pages` = số trang file vừa tạo, không có `answerPages`).
+- File PDF **không được parse**: tài liệu đọc thành mục PDF (tải lên ở tab Mục), đề thi đi qua trình nhập đề PDF cùng bảng đáp án.
+
+## 5. File hướng dẫn chung cho AI (F-69)
+
+Nút "Tải hướng dẫn cho AI" sinh file `studyvault-ai-instructions.md` (`src/ai/instructions.ts`, **v6**, batch E, D-54; trước đó `studyvault-claude-instructions.md` v5 cho Claude Project) gồm: vai trò, lời dặn chung (đọc hết mọi trang và ảnh, không đoán, không bịa, không dấu trích dẫn của giao diện chat), toàn bộ `SPEC_SVQF` + `SPEC_SVLF` + `SPEC_SVAF` + `SPEC_PDF`, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5, "giải đề tự luận" → 4.6, "bảng đáp án đề PDF" → 4.8, "tạo file PDF" → 4.9). Trung lập nhà cung cấp: khối trích dẫn đầu file chỉ cách dùng với mọi trợ lý (dán vào phần hướng dẫn của một Project / Gem / GPT, hoặc tải lên làm tài liệu kiến thức khi phần hướng dẫn giới hạn độ dài, hoặc dán vào đầu cuộc trò chuyện). Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn.
 
 ### 5.1 Claude Skill (P6-25)
 
@@ -310,7 +327,18 @@ studyvault-import/
 
 - `name: studyvault-import` (≤ 64 ký tự, `[a-z0-9-]`, không chứa "claude" / "anthropic"); `description` ≤ 1024 ký tự, không có thẻ XML, ghi bằng chuỗi JSON trong YAML (có dấu `:`). Test kiểm các ràng buộc này, parse lại mọi ví dụ và giải nén lại zip.
 - Cài: claude.ai → Settings → Capabilities → bật Skills → "Upload skill" → chọn file zip. Admin sửa mẫu (hoặc web cập nhật mẫu) thì tải lại và tải lên thay bản cũ.
-- Khác Claude Project: skill dùng được trong mọi cuộc trò chuyện. `SKILL_VERSION` tăng khi đổi bố cục gói hoặc nội dung `SKILL.md` ngoài phần lấy từ mẫu / đặc tả (v2: SVLF v2, dòng `lesson-convert` của bảng chọn mẫu nhắc "có câu hỏi kiểm tra"). Prompt trong `templates/lesson-convert.md` điền tuỳ chọn mặc định nên ghi "không thêm khối `:::quiz`"; đầu file có ghi chú (`TEMPLATE_NOTES` trong `skill.ts`): người dùng xin "có câu hỏi kiểm tra" thì dòng "Câu hỏi nhúng" đổi thành câu của `withQuiz` bật (`QUIZ_ON`), để `SKILL.md` và file mẫu không mâu thuẫn.
+- Khác file hướng dẫn: skill dùng được trong mọi cuộc trò chuyện. `SKILL_VERSION` tăng khi đổi bố cục gói hoặc nội dung `SKILL.md` ngoài phần lấy từ mẫu / đặc tả (v2: SVLF v2, dòng `lesson-convert` của bảng chọn mẫu nhắc "có câu hỏi kiểm tra"; **v3** (batch E): thêm `reference/svaf.md`, `reference/pdf.md`, mẫu `pdf-exam-key` / `pdf-document` và dòng tương ứng trong bảng chọn mẫu, lời dặn chung). Prompt trong `templates/lesson-convert.md` điền tuỳ chọn mặc định nên ghi "không thêm khối `:::quiz`"; đầu file có ghi chú (`TEMPLATE_NOTES` trong `skill.ts`): người dùng xin "có câu hỏi kiểm tra" thì dòng "Câu hỏi nhúng" đổi thành câu của `withQuiz` bật (`QUIZ_ON`), để `SKILL.md` và file mẫu không mâu thuẫn.
+
+### 5.2 Trang "Hướng dẫn AI của bạn" (`/admin/agent`, Phase 7, D-54)
+
+Thay kế hoạch "gọi Claude API" cũ. Không migration, không API trả phí, không khoá.
+
+- **Mục tiêu** (`ONBOARDING_GOALS` trong `src/ai/onboarding.ts`, 8 mục): quiz `quiz-extract`, `quiz-generate`, `quiz-solve`; bài học `lesson-convert`, `lesson-solve-exam`; `paper-key` (mẫu `pdf-exam-key`); `pdf-reading` (mẫu `pdf-document`, `kind` cố định `reading`); `pdf-exam` (mẫu `pdf-document`, `kind` cố định `exam`). Mỗi mục tiêu khai báo tuỳ chọn cố định / ẩn, gợi ý riêng, bước tiếp theo (`wizard` · `paper` · `pdf-item`) và mục tiêu thay thế khi AI không tạo được PDF (`pdf-reading` → `lesson-convert`, `pdf-exam` → `quiz-generate`).
+- **Prompt** = `AGENT_PREAMBLE` (lời dặn chung, có số phiên bản) + thân mẫu đã điền tuỳ chọn (bản admin sửa nếu hợp lệ, P6-08). Trần 24 000 ký tự (`ONBOARDING_MAX_CHARS`) để dán được nguyên văn vào ô chat; bản admin sửa làm vượt trần thì dùng bản trong code và báo. Wizard thường cũng ghép cùng lời dặn chung (`withPreamble`).
+- **Bước tiếp theo**: `wizard` → `/admin/import?template=<id>&step=paste`; `paper` → `/admin/import/paper`; `pdf-item` → tab Mục của không gian để thêm mục PDF (file AI tạo được tải lên như mọi PDF, không parse).
+- Lối vào: nav "AI của bạn" (editor, admin), thẻ ở trang Tổng quan, ô ở bước 1 và liên kết ở bước 3 của wizard, mục `/help#ai-cua-ban`.
+- Trên trang: hướng dẫn gửi 4 bước (trò chuyện mới, đính kèm theo gợi ý của mẫu, dán prompt, nhắn "tiếp" cho lô sau), nút Copy / Tải prompt (.md), số ký tự; khung "Mẹo theo từng AI" (chuỗi giao diện, không nằm trong prompt: cách đính kèm, cách bật tạo file của vài trợ lý phổ biến); "Dùng lâu dài" trỏ tới file hướng dẫn chung (§5) và Skill (§5.1). PDF do AI tạo có thể mất dấu tiếng Việt hoặc chỉ là ảnh (rủi ro E-R11, `SPEC_PDF` dặn phông và chữ thật); số trang AI ghi có thể sai (trình nhập so với số trang thật, `W_KEY_PAGE_RANGE`).
+- Test: snapshot prompt mặc định của từng mục tiêu, mọi tổ hợp tuỳ chọn không còn `{{…}}`, mọi bản trong code dưới trần, không nêu tên nhà cung cấp; e2e `tests/e2e/onboarding.spec.ts`.
 
 ## 6. Kiểm tra và an toàn
 

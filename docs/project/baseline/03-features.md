@@ -28,7 +28,7 @@ Mỗi tính năng có mã `F-xx` và phase dự kiến. Phase lấy theo [roadma
 | F-14 | CRUD mục, 5 loại: `quiz`, `lesson`, `pdf`, `html`, `link` | M | 1–4 |
 | F-15 | Sắp xếp mục kéo thả; nhãn nhóm mục (`group_label`) | M | 1 |
 | F-16 | Mục ở trạng thái nháp trong không gian đã xuất bản | M | 1 |
-| F-17 | Nhân bản không gian / mục (nhân bản cả không gian và chép mục sang không gian khác: chỉ chủ không gian hoặc admin; người cùng sửa nhân bản mục trong cùng không gian, D-44) | C | 6 |
+| F-17 | Nhân bản không gian / mục (D-44). Công tắc "cho phép nhân bản" theo không gian (D-55, mặc định tắt): tắt thì chỉ chủ không gian hoặc admin nhân bản (kể cả trong cùng không gian), bật thì người cùng sửa cũng được | C | 6 |
 | F-18 | Xoá mềm (thùng rác 30 ngày) cho không gian và mục | S | 6 |
 | F-19 | Mức `restricted`: chỉ tài khoản được mời vào không gian (thêm theo email ở tab Thành viên hoặc mã mời gắn không gian); vai trò `editor` tạo không gian và cùng sửa không gian được mời (D-36) | S | 6 |
 
@@ -41,6 +41,8 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-30 | Màn thiết lập: chọn phần (một/nhiều/tất cả), chế độ, số câu (20/40/60/100/tất cả), khoảng câu, thời gian, trộn câu, trộn phương án | M | 2 |
 | F-31 | Chế độ **Luyện tập**: chọn là biết đúng/sai, hiện giải thích, bỏ qua được | M | 2 |
 | F-32 | Chế độ **Thi thử**: đếm giờ, nộp bài, tự nộp khi hết giờ | M | 2 |
+| F-32b | **Thi chấm ở server** (D-51): quiz chỉ thi không gửi đáp án tới trình duyệt trước khi nộp; sau khi nộp đáp án + lời giải mọi câu của lần nộp chỉ hiện khi người soạn bật công tắc (tắt: chỉ điểm và lựa chọn của mình); chỉ tài khoản được thi theo mặc định; giới hạn số lần thi; nộp được khi mạng chập chờn (giữ bài, gửi lại) | M | 6 (batch E) |
+| F-32c | **Đề thi PDF** (D-53): người học đọc file PDF của đề cạnh phiếu trả lời (ô tròn theo số câu), server chấm | S | 6 (batch E) |
 | F-33 | Không trộn phương án ở câu có `lockOptions` (ví dụ "Tất cả đều đúng") | M | 2 |
 | F-34 | Đánh dấu câu (⚑), lưới điều hướng câu (đã làm / đánh dấu / hiện tại) | M | 2 |
 | F-35 | Phím tắt: 1–4 / A–D chọn, Enter / → câu tiếp, ← câu trước | M | 2 |
@@ -53,7 +55,7 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-42 | Xuất / nhập dữ liệu học ra JSON (cho khách) | S | 2 |
 | F-43 | Loại câu: `single`, `multiple`, `true_false` | M | 2 |
 | F-44 | Loại câu: `short_text` (điền đáp án ngắn, so khớp không dấu, không phân biệt hoa thường, gộp khoảng trắng; client và server chấm cùng một luật, bộ mẫu chung trong `supabase/tests/013_srs.test.sql`; câu trả lời ≤ 500 ký tự) | C | 6 |
-| F-45 | Đề, phương án, giải thích hỗ trợ Markdown + KaTeX + ảnh + code | M | 2 |
+| F-45 | Đề, phương án, giải thích hỗ trợ Markdown + KaTeX + ảnh + code; Mermaid và ảnh `asset:` của quiz (batch E, D-52; ảnh chỉ ở lời giải của quiz chỉ thi mở sau khi nộp) | M | 2 / 6 |
 | F-46 | Lọc theo thẻ (`tags`) và độ khó | S | 5 |
 | F-47 | Ôn tập ngắt quãng (spaced repetition) cho tài khoản: SM-2 chấm nhị phân trên `question_stats` (D-38); thẻ "Ôn tập đến hạn (N)" ở màn Thiết lập (`?preset=due`), "Lần ôn tới" ở màn kết quả, thẻ "Hôm nay cần ôn" ở `/me` | C | 6 |
 
@@ -64,11 +66,13 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-50 | Danh sách câu theo phần, tìm, lọc theo loại / thẻ / "có cảnh báo" | M | 2 |
 | F-51 | Trình soạn câu hỏi: đề, phương án (thêm/xoá/kéo), đáp án, giải thích, thẻ, độ khó, nguồn, khoá thứ tự | M | 2 |
 | F-52 | CRUD phần; chuyển câu giữa các phần; đánh số lại | M | 2 |
-| F-53 | Cài đặt quiz: chế độ được phép, thời gian mặc định, có hiện giải thích khi thi thử | M | 2 |
+| F-53 | Cài đặt quiz: chế độ được phép (cả hai / chỉ luyện tập / chỉ thi thử), thời gian mặc định, sau khi nộp có cho xem đáp án và giải thích không, chỉ tài khoản được thi (batch E) | M | 2 / 6 |
 | F-54 | Xuất quiz ra SVQF JSON (sao lưu, chuyển site) | M | 2 |
 | F-55 | Nhập SVQF JSON từ file / dán | M | 3 |
 | F-56 | Nhập dữ liệu cũ `window.QUIZ_DATA` | M | 2 |
 | F-57 | Phát hiện câu trùng (đề giống nhau sau khi chuẩn hoá) | S | 3 |
+| F-58 | Chèn ảnh trong trình soạn câu (tải vào thư mục của quiz), xem trước ảnh / Mermaid | S | 6 (batch E) |
+| F-59 | Trình nhập đề thi PDF: chọn PDF, prompt bảng đáp án SVAF, kiểm tra, cắt trang đáp án trên máy, lưu thành quiz chỉ thi (D-53) | S | 6 (batch E) |
 
 ## 5. Trợ lý nhập liệu AI
 
@@ -76,18 +80,19 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 
 | Mã | Tính năng | Ưu tiên | Phase |
 | --- | --- | --- | --- |
-| F-60 | Thư viện mẫu prompt theo loại: trích quiz, sinh quiz, bài học, bóc đáp án, giải đề | M | 3 |
+| F-60 | Thư viện mẫu prompt theo loại: trích quiz, sinh quiz, bài học, bóc đáp án, giải đề; batch E thêm bảng đáp án đề PDF (`pdf-exam-key`) và file PDF (`pdf-document`) | M | 3 / 6 |
 | F-61 | Tuỳ chọn điền vào prompt: số câu, độ khó, ngôn ngữ, có giải thích, giữ thứ tự, chia phần | M | 3 |
-| F-62 | Nút Copy prompt + hướng dẫn từng bước dán vào Claude | M | 3 |
+| F-62 | Nút Copy prompt + hướng dẫn từng bước dán vào AI của người dùng (không gắn nhà cung cấp, D-54) | M | 3 |
 | F-63 | Ô dán kết quả: tự bóc khối ```json, chấp nhận nhiều lần dán nối tiếp (chia lô) | M | 3 |
 | F-64 | Kiểm tra theo schema (zod): lỗi chặn + cảnh báo, chỉ rõ phần/câu/trường | M | 3 |
 | F-65 | Sửa tại chỗ trong bảng xem trước | M | 3 |
-| F-66 | Sinh **prompt sửa lỗi** từ danh sách lỗi để dán lại cho Claude | M | 3 |
+| F-66 | Sinh **prompt sửa lỗi** từ danh sách lỗi để dán lại cho AI | M | 3 |
 | F-67 | Xem trước bằng chính trình làm quiz / trình đọc bài học | M | 3 |
 | F-68 | Lưu: thêm vào phần có sẵn / tạo phần mới / thay thế toàn bộ | M | 3 |
-| F-69 | Tải **Claude Project instructions** (.md) để dùng lại không phải dán prompt mỗi lần | S | 3 |
+| F-69 | Tải **file hướng dẫn chung cho AI** (.md, v6 trung lập nhà cung cấp; trước là Claude Project instructions) và Skill để dùng lại không phải dán prompt mỗi lần | S | 3 |
 | F-70 | Lịch sử nhập (ai, lúc nào, bao nhiêu câu, bản gốc) để hoàn tác | S | 6 |
-| F-71 | Gọi Claude API ngay trong web (Edge Function) | C | 7 |
+| F-71 | ~~Gọi Claude API ngay trong web (Edge Function)~~: thay bởi F-72 (D-54) | — | — |
+| F-72 | Trang **"Hướng dẫn AI của bạn"** `/admin/agent`: chọn việc (8 mục tiêu), tuỳ chọn, copy prompt trung lập cho AI của mình, bước tiếp theo (wizard / trình nhập đề PDF / thêm mục PDF); không API trả phí | S | 7 |
 
 ## 6. Bài học (lesson)
 
@@ -154,17 +159,30 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | Mã | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | F-06 | ◐ | Sau cờ `VITE_EMAIL_AUTH_ENABLED`; chờ SMTP và các bước ở [10 §4b](10-security-and-privacy.md#4b-review-bảo-mật-đóng-phase-6-2026-12-21) |
-| F-17 | ◐ | Có trên prod từ batch C; siết quyền (chỉ chủ / admin nhân bản ra ngoài không gian) ở migration 022, chờ chạy prod |
-| F-18 | ☑ | Khoá xoá thẳng `spaces` / `items` và chặn xoá file của dòng trong thùng rác ở 022, chờ chạy prod |
+| F-17 | ◐ | Có trên prod (batch C, siết quyền ở 022); công tắc "cho phép nhân bản" ở 025 (batch E), chờ chạy prod |
+| F-18 | ☑ | Khoá xoá thẳng `spaces` / `items` và chặn xoá file của dòng trong thùng rác ở 022 |
 | F-19 | ☑ | |
 | F-44 | ☑ | |
 | F-47 | ☑ | |
 | F-70 | ☑ | |
-| F-86, F-87, F-88 | ☑ | Giới hạn tổng ghi chú / nét vẽ mỗi người ở 022, chờ chạy prod |
+| F-86, F-87, F-88 | ☑ | Giới hạn tổng ghi chú / nét vẽ mỗi người ở 022 |
 | F-89 | ☑ | |
 | F-103 | ☑ | |
-| F-104 | ◐ | Migration 021 + job dọn muối ở 022 chờ chạy prod; `backup.sh` bản mới chờ chép lên VPS |
+| F-104 | ☑ | Migration 021 + job dọn muối ở 022; `backup.sh` bản mới đã chép lên VPS. Còn dò header IP trên prod |
 | F-113 | ☑ | Giữ nhật ký lâu dài (job xoá 017b không được duyệt) |
-| F-114 | ◐ | Migration 021 chờ chạy prod |
+| F-114 | ☑ | Build Netlify chưa có danh sách migration (cần `SV_MIGRATIONS_DIR`) |
 | F-125 | ☑ | Dọn bản lưu offline / phiên quiz dở của người trước trên máy dùng chung: frontend bản kế tiếp |
 | F-126 | ☑ | |
+
+## 12. Trạng thái tính năng batch E (2026-12-21)
+
+◐ = code + test xong (pgTAP, vitest, e2e trên stack thử), chờ chạy migration 023–025 lên prod và deploy (checklist ở [deployment-and-ops §3.5](../plan/deployment-and-ops.md#35-chạy-batch-e-chấm-thi-phía-server-023025-d-51d-57)).
+
+| Mã | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| F-17 (công tắc) | ◐ | 025 |
+| F-32b | ◐ | 023; bước 2 (bỏ đáp án khỏi đường cũ) sau ≥ 48 giờ |
+| F-32c, F-59 | ◐ | 024 + Edge Function `files` (tham số `exam`) |
+| F-45 (Mermaid, ảnh quiz), F-58 | ◐ | 024 (ảnh lời giải của quiz kín) |
+| F-53 | ◐ | 023 (`examAccountsOnly`); deploy frontend ngay sau migrate |
+| F-60, F-62, F-66, F-69, F-72 | ◐ | Chỉ frontend |

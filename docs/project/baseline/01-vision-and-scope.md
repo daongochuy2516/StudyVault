@@ -31,7 +31,7 @@ Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc t
 - Không phải LMS đầy đủ: không lớp học, không giao bài, không chấm điểm cho giáo viên (có thể làm sau, xem [backlog](../plan/backlog.md)).
 - Không bán khoá học, không thanh toán.
 - Không làm mạng xã hội: không bình luận công khai, không hồ sơ người dùng công khai.
-- MVP **không gọi Claude API trực tiếp**. Luồng AI là copy-paste prompt; tích hợp API là giai đoạn tuỳ chọn ([phase-7](../plan/phase-7-claude-api.md)).
+- Web **không gọi API của dịch vụ AI nào**. Luồng AI là copy-paste prompt vào AI của người dùng; Phase 7 làm trang dựng prompt cho mọi nhà cung cấp thay cho kế hoạch gọi Claude API cũ ([phase-7](../plan/phase-7-agent-onboarding.md), D-54).
 
 ## 4. Phạm vi
 

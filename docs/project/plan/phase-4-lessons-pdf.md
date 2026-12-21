@@ -4,7 +4,7 @@
 
 **Đầu vào:** Phase 1 xong. Làm song song được với Phase 2–3; phần "nhập bài học bằng AI" (P4-20…) cần wizard của Phase 3.
 
-**Tham chiếu:** [03 §6–7](../baseline/03-features.md), [07 §2](../baseline/07-content-formats.md#2-svlf-v1-bài-học), [05 §7](../baseline/05-architecture.md#7-hiển-thị-nội-dung-người-dùng-soạn), [14 §2](../baseline/14-legacy-reference.md).
+**Tham chiếu:** [03 §6–7](../baseline/03-features.md), [07 §2](../baseline/07-content-formats.md#2-svlf-v1--v2-bài-học), [05 §7](../baseline/05-architecture.md#7-hiển-thị-nội-dung-người-dùng-soạn), [14 §2](../baseline/14-legacy-reference.md).
 
 ## Task
 
