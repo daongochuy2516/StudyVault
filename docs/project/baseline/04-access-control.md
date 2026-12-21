@@ -290,7 +290,7 @@ Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 
 | `trash_item(id)` / `restore_item(id, new_slug)` / `purge_item(id)` | `can_edit_space` | `trash_item` / `purge_item` trong không gian đã vào thùng rác: `space_in_trash` (mục đi theo không gian) |
 | `list_trash()` | admin, editor (còn lại `forbidden`) | Không gian mình quản lý được; mục mình sửa được nằm trong không gian còn sống |
 | `claim_storage_gc(limit)` / `ack_storage_gc(ids)` | admin | Hàng đợi không có policy, `anon` / `authenticated` không có quyền trên bảng |
-| `purge_expired_trash()` | không cấp cho client | Job pg_cron (đề xuất `supabase/proposals/015b_purge_trash.sql`, chờ chủ dự án) |
+| `purge_expired_trash()` | không cấp cho client | Job pg_cron `studyvault-purge-trash` 04:20 hằng ngày (`016_approved_jobs`, chủ dự án duyệt 2026-12-21) |
 
 - Chỉ RPC thùng rác đổi được `deleted_at`: chúng đặt cờ giao dịch `studyvault.trash_rpc = 'on'`. Không phải admin tự `UPDATE deleted_at` / `deleted_by` → `forbidden_field`; khi INSERT, hai cột này bị trigger đặt về null.
 - Dòng còn nằm trong thùng rác chỉ được UPDATE `sort_order` / `updated_at` (giữ `reorder_spaces` của admin chạy được); đổi cột khác → `in_trash`. `spaces_update` / `items_update` USING vẫn là `can_edit_space` để lỗi rõ ràng thay vì "0 dòng" lặng lẽ.

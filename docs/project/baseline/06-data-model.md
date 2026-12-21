@@ -370,7 +370,7 @@ Một dòng mỗi lần nhập (P6-07, D-37): mọi lần `import_quiz`; `save_l
 | `target_meta` | jsonb null | Bài học: `{ title, summary }` của mục ngay sau lần nhập; tiêu đề / tóm tắt hiện tại khác = `stale` (đổi tên ở tab Mục không chạm `lessons.updated_at`). Quiz: null |
 | `created_at` / `undone_at` | timestamptz | |
 
-Index (`item_id`, `created_at desc`) và (`space_id`). RLS: select khi `can_edit_item(item_id)`; không có policy ghi (chỉ RPC security definer ghi). `prune_import_runs()` (không cấp cho client, chưa lên lịch: đề xuất `supabase/proposals/012b_prune_imports.sql`) giữ 20 lần mới nhất mỗi mục (luôn giữ lần mới nhất chưa hoàn tác) và bỏ ảnh chụp quá 90 ngày.
+Index (`item_id`, `created_at desc`) và (`space_id`). RLS: select khi `can_edit_item(item_id)`; không có policy ghi (chỉ RPC security definer ghi). `prune_import_runs()` (không cấp cho client, job pg_cron `studyvault-prune-imports` 04:10 hằng ngày ở `016_approved_jobs`) giữ 20 lần mới nhất mỗi mục (luôn giữ lần mới nhất chưa hoàn tác) và bỏ ảnh chụp quá 90 ngày.
 
 ### `prompt_overrides`
 
