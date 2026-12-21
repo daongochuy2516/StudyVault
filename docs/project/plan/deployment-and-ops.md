@@ -45,6 +45,8 @@ Giới hạn (kiểm tra lại số liệu hiện hành, vì nhà cung cấp hay
 
 Header bảo mật: xem [10 §2](../baseline/10-security-and-privacy.md#2-header-và-csp-netlify). File băm (`/assets/*`) đặt `Cache-Control: public, max-age=31536000, immutable`; `index.html` không cache.
 
+PWA (P6-20, D-40): `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` đặt `Cache-Control: no-cache` (manifest kèm `Content-Type: application/manifest+json`) để bản deploy mới tới được người dùng; CSP không đổi. Người đang mở app thấy thẻ "Có bản mới" sau khi deploy (không tự tải lại giữa lúc làm bài). Biến build tuỳ chọn: `VITE_EMAIL_AUTH_ENABLED` (D-48, để trống tới khi xong checklist [§3.4](#34-email-smtp-và-đăng-nhập-qua-email-p6-06-d-48)), `VITE_SANDBOX_ORIGIN` (D-31).
+
 ### 2.1 Edge Function `og` (thẻ OG, P6-21, D-41)
 
 - Mã: `netlify/edge-functions/og.ts` (chỉ nối biến môi trường) + `src/lib/og/core.ts` (toàn bộ logic, không import gì, Vitest kiểm). Khai báo ngay trong `og.ts` (`export const config = { path: '/s/*', onError: 'bypass' }`), không thêm khối `[[edge_functions]]` vào `netlify.toml`. `onError: 'bypass'`: hàm lỗi bất ngờ thì Netlify phục vụ trang như không có hàm (mặc định "fail" sẽ ra trang lỗi cho mọi người). Netlify tự bundle khi build, không có bước deploy riêng.
@@ -88,6 +90,27 @@ nhánh feat/... → viết supabase/migrations/NNN_ten.sql + test pgTAP
 ### 3.3 Edge Functions
 
 Mã nguồn trong repo ở `supabase/functions/<tên>/`. Deploy = chép thư mục vào `~/workspace/studyvault/supabase-project/volumes/functions/<tên>/` trên VPS (`scp -r`) rồi `sh run.sh restart functions`. Bí mật thêm: khai báo biến trong khối `functions.environment` của lớp phủ StudyVault, đặt giá trị trong `.env`, rồi `sh run.sh recreate functions`. Ghi lệnh vào `supabase/README.md` khi làm Phase 1.
+
+### 3.4 Email (SMTP) và đăng nhập qua email (P6-06, D-48)
+
+Code đã có nhưng **tắt trên prod** cho tới khi chủ dự án có SMTP thật (ví dụ Resend). Hai công tắc: env `SMTP_CONFIGURED` của Edge Function (cho `admin-users` gửi thư) và cờ build `VITE_EMAIL_AUTH_ENABLED` của frontend (hiện link "Quên mật khẩu?", trang `/forgot-password`, nút "Mời qua email", màn "kiểm tra hộp thư"). Khi chưa bật, admin vẫn chỉ tạo tài khoản / đặt lại mật khẩu bằng tay như D-21.
+
+Checklist bật (việc của chủ dự án, theo đúng thứ tự):
+
+1. **SMTP cho GoTrue** trong `.env` của `~/workspace/studyvault/supabase-project`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` (địa chỉ gửi, tên miền đã xác minh SPF / DKIM ở nhà cung cấp), `SMTP_SENDER_NAME=StudyVault`.
+2. **Xác nhận email**: `ENABLE_EMAIL_AUTOCONFIRM=false` (= `GOTRUE_MAILER_AUTOCONFIRM=false`). Từ đây D-48 thay D-21.
+3. **Danh sách chuyển hướng** (`ADDITIONAL_REDIRECT_URLS` → `GOTRUE_URI_ALLOW_LIST`): giữ các mục cũ, bảo đảm có `https://studyvault.daongochuy.qzz.io/welcome`, `https://studyvault.daongochuy.qzz.io/reset-password` (mục `/**` của Deploy Preview và localhost đã phủ hai trang này). Thiếu thì GoTrue chuyển về `SITE_URL` gốc, người được mời không thấy form đặt mật khẩu.
+4. **Mẫu thư tiếng Việt** (thêm vào khối `auth.environment` của lớp phủ `docker-compose.studyvault.yml`): `GOTRUE_MAILER_TEMPLATES_INVITE` / `_CONFIRMATION` / `_RECOVERY` / `_MAGIC_LINK` = `https://studyvault.daongochuy.qzz.io/email-templates/{invite,confirmation,recovery,magic-link}.html`; tiêu đề `GOTRUE_MAILER_SUBJECTS_INVITE="Lời mời tham gia StudyVault"`, `_CONFIRMATION="Xác nhận email StudyVault"`, `_RECOVERY="StudyVault: đặt mật khẩu"`, `_MAGIC_LINK="Đăng nhập StudyVault"`. Thư mời dùng mẫu recovery (tài khoản đã có sẵn), mẫu tự đổi lời theo `.Data.sv_welcome`.
+5. **Giới hạn**: `GOTRUE_RATE_LIMIT_EMAIL_SENT` (thư / giờ toàn server, ví dụ 30), `GOTRUE_SMTP_MAX_FREQUENCY` (khoảng cách giữa hai thư tới cùng địa chỉ, mặc định 60s), `GOTRUE_MAILER_OTP_EXP` (hạn liên kết, mặc định 3600s; các chuỗi giao diện ghi "1 giờ", đổi thì sửa `src/i18n/vi/emailAuth.ts`). Turnstile đã bật thì `/forgot-password` gửi token; `admin-users` gọi `resetPasswordForEmail` bằng service_role; theo mã GoTrue, header admin được bỏ qua captcha (**chưa kiểm trên prod**: probe ở bước 9, mời bằng "Gửi email" khi Turnstile đang bật; nếu hỏng, `invite` lùi về liên kết kèm `email_error: captcha_failed`).
+6. `sh run.sh recreate auth`, xem `docker logs supabase-auth` không lỗi SMTP.
+7. **Edge Function**: thêm `SMTP_CONFIGURED: ${SMTP_CONFIGURED}` (và nếu tên miền chính khác mặc định thì `STUDYVAULT_SITE_URL`: thư mời luôn trỏ về đây) vào `functions.environment` của lớp phủ, đặt `SMTP_CONFIGURED=true` trong `.env`, `sh run.sh recreate functions`. Kiểm: `admin-users` `{ "action": "capabilities" }` bằng JWT admin trả `{ "smtp": true }`.
+8. **Netlify**: biến `VITE_EMAIL_AUTH_ENABLED=true` (cả Production và Deploy Preview), build lại.
+9. **Thử bằng hộp thư thật**: mời một email của mình qua `/admin/users` → "Mời qua email" → thư tới, bấm → `/welcome` → đặt mật khẩu → đăng xuất / đăng nhập lại; "Quên mật khẩu?" → thư → `/reset-password`; mở lại liên kết cũ phải báo "Liên kết không dùng được"; xem thư không rơi vào Spam.
+10. Đổi D-48 sang ✅ và D-21 sang "Thay bởi D-48" trong `12-decisions.md`.
+
+Tắt lại: bỏ `VITE_EMAIL_AUTH_ENABLED` (build lại), `SMTP_CONFIGURED=false`, `ENABLE_EMAIL_AUTOCONFIRM=true`. Tài khoản đã mời mà chưa đặt mật khẩu thì admin đặt mật khẩu tạm bằng "Đặt lại mật khẩu".
+
+Local / CI: `local_smtp` (mailpit, cổng 54324) hứng mọi thư; `supabase/config.jsonc` đặt `edge_runtime.secrets.SMTP_CONFIGURED = "true"`, `rate_limit.email_sent = 100`, thêm `/welcome`, `/reset-password` vào `additional_redirect_urls`. `supabase start` **không** được `-x mailpit` (CI đã bỏ). E2E `tests/e2e/email.spec.ts` đọc API mailpit (`E2E_MAILPIT_URL`, mặc định `http://127.0.0.1:54324`); chạy qua tunnel thì mở thêm cổng 54324. Ca giao diện sau cờ chỉ chạy khi bản build có `VITE_EMAIL_AUTH_ENABLED=true`.
 
 ## 4. VPS và Supabase self-host
 

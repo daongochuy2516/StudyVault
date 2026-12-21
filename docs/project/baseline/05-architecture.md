@@ -222,3 +222,42 @@ người dùng / bot tìm kiếm / HEAD → trả undefined (Netlify đi tiếp,
 - Lỗi bất kỳ (mạng, quá giờ, HTTP ≠ 2xx, JSON sai dạng): trả nguyên trang, không thêm thẻ. `site_settings` lỗi thì dùng tên mặc định "StudyVault" (không cache giá trị mặc định). Mục không có / nháp, hoặc đoạn mục sai dạng (vd. `/s/triet-hoc/Giao_Trinh`): dùng thẻ của không gian. Lỗi ngoài dự kiến thoát khỏi hàm: `onError: 'bypass'` cho Netlify phục vụ trang như không có hàm.
 - Cache `Map` trong bộ nhớ của isolate: kết quả tra cứu theo slug (`space` hoặc `space/item`) 5 phút, tối đa 500 mục (bỏ mục hết hạn rồi mục cũ nhất); cài đặt site 5 phút. Header `Cache-Control` của trang giữ nguyên; bỏ `Content-Length`, `ETag` vì thân đã đổi.
 - `og:image`: bìa không gian (khu `public` của R2 qua Worker stvfiles) → `site_settings.og_image_path` → `/icons/og-default.png` (1200×630, kèm `og:image:width/height`). Ảnh mặc định giữ dưới 200 KB (WhatsApp bỏ ảnh quá ~300 KB; Vitest kiểm). `og:url`: thẻ giàu dựng lại từ slug chuẩn (chữ thường); thẻ chung dùng nguyên pathname của request.
+
+## 11. PWA và quiz offline (P6-20, D-40)
+
+**Service worker.** `vite-plugin-pwa` (`generateSW`, `registerType: 'prompt'`, `injectRegister: null`) cấu hình trong `vite.config.ts`. `src/components/PwaUpdater.tsx` (một dòng trong `AppLayout`) import lười `virtual:pwa-register` khi `import.meta.env.PROD`, nên `index.html` không có script chèn thêm và CSP giữ nguyên. Manifest `manifest.webmanifest` (`lang: vi`, `display: standalone`, màu `--accent` / `--bg`); icon 192 / 512 / maskable 512 / apple-touch 180 sinh từ `public/icons/icon.svg` bằng `node scripts/gen-icons.mjs` (Chromium của Playwright), PNG được commit. Plugin `pwaHeadTags` thêm `theme-color` và `apple-touch-icon` vào head.
+
+```
+precache  index.html, theme-init.js, favicon, icon, font .woff2
+          + chunk vào và import tĩnh của nó (pwaPrecacheSelection, tính lúc generateBundle)
+          + đồ thị module từ src/features/quiz/QuizPage.tsx (tĩnh + lazy, chỉ đi qua code app):
+            QuizPage, Markdown, KaTeX, svlf… trừ Mermaid / Shiki / pdf.js
+          + chunk đăng ký SW (workbox-window)                       ≈ 70 file, ~2 MB
+runtime   /assets/* cùng origin → CacheFirst "sv-assets" (150 mục, 60 ngày, bỏ text/html)
+navigate  → /index.html đã precache, trừ /help/*.webp và đường dẫn có đuôi file
+khác      URL khác origin (stvapi, stvfiles, stvsandbox, Turnstile): SW không đụng tới
+```
+
+Bản mới: SW mới chờ (`waiting`) → thẻ "Có bản mới · Tải lại" (ẩn khi URL có `view=play`, tức đang làm bài); bấm thì `updateSW(true)` (skipWaiting + tải lại). SW mới nắm quyền trang (tab khác bấm "Tải lại", hoặc lỗi chunk gửi `SKIP_WAITING`) → `onNeedReload` của `PwaUpdater`: không làm bài thì tải lại ngay, đang làm bài thì không tải lại mà chờ rời màn play rồi hiện thẻ để người học tự bấm. Tab mở lâu tự hỏi `/sw.js` mỗi giờ. `netlify.toml` đặt `no-cache` cho `/sw.js`, `/registerSW.js`, `/manifest.webmanifest`. Lỗi tải chunk lazy (Netlify deploy nguyên khối xoá chunk cũ) → `src/lib/offline/chunkReload.ts` (gắn trong `main.tsx`, nghe `vite:preloadError` + `unhandledrejection`) kích SW đang chờ (đợi worker đang cài tới `installed`, tối đa 5 giây) rồi tải lại một lần (dấu trong `sessionStorage`, 60 giây; mất mạng thì không tải lại).
+
+**Quiz offline.** Dữ liệu người dùng không bao giờ nằm trong cache của SW, chỉ trong IndexedDB:
+
+```
+src/lib/offline/store.ts      OfflineStore (idb / memoryStore cho test / noop khi không có IndexedDB)
+src/lib/offline/quizCache.ts  DB "studyvault": quizzes `${uid|guest}:${itemId}` → {quiz, slug, tiêu đề,
+                              space_access, cachedAt, quizUpdatedAt}; access `${uid|guest}:${slug}` →
+                              {space_access, slug mục → item + usedAt}; LRU 20 / 30 ngày mỗi danh tính
+src/api/offline.ts            offlineIdentity(), đọc / xoá, useOfflineAccess, useOfflineItem,
+                              useOfflineLibrary, usePurgeOfflineSpaceWhenDenied, useOfflineSignOutPurge
+src/api/quizzes.ts            useQuiz(itemId, offline?) → getQuizWithOfflineCopy
+```
+
+- Danh tính = uid của phiên (tài khoản hoặc phiên ẩn danh đã mở khoá), không có phiên = `guest`. Mất mạng mà access token đã hết hạn thì `getSession()` thử làm mới token với backoff tới ~25-30 giây rồi mới trả: `navigator.onLine` false → không gọi `getSession()`, dùng thẳng uid của phiên đang lưu trong `localStorage` (`storageKey` của client); online thì chờ `getSession()` tối đa 1,5 giây rồi cũng lui về uid đó. `getQuizWithOfflineCopy` khi `navigator.onLine` false không gọi `get_quiz` (supabase-js cũng sẽ chờ làm mới token), đọc thẳng bản lưu.
+- Ghi: `ItemPage` truyền `offline` (slug không gian / mục, tiêu đề, `space_access` lúc mở) cho `QuizPage`; mỗi lần `get_quiz` thành công ghi bản lưu (bỏ qua nếu phiên đổi giữa lúc tải). Trang soạn quiz và wizard không truyền nên không ghi / đọc.
+- Đọc: chỉ khi lỗi mạng (hoặc `navigator.onLine` false) và query chưa có dữ liệu. `useQuiz` có `offline` chạy với `networkMode: 'always'` (bật lại `refetchOnReconnect`, vì `'always'` làm mặc định thành false), `structuralSharing: false`; quiz đọc ra qua `quizSchema` (zod), được đánh dấu (`src/lib/offline/copies.ts`) để `QuizPage` hiện "Đang dùng bản đã lưu lúc …". Đang hiện bản lưu thì `staleTime` = 0 và `refetchInterval` 30 giây (server chết mà trình duyệt vẫn báo online thì không có sự kiện `online`); về bản online thì lại 60 giây, thôi hỏi lại.
+- `SpaceGate`: `space_access` không tới được server → component con `OfflineAccessLoader` (chỉ gắn khi mất mạng) đọc `space_access` đã lưu (chỉ bản `ok`, qua zod) và báo lên; không có → "Không kết nối được máy chủ". Bản lưu còn được dùng trong lúc query chạy lại sau khi có mạng, và `GateScreen` luôn ở cùng một chỗ trong cây nên có mạng lại React không dựng lại trang. Trang không gian (`SpaceHome`): danh sách mục không tới được → liệt kê quiz đã lưu của không gian đó. `ItemPage`: danh sách mục không tới được → `OfflineItemLoader` tra slug mục → item đã lưu; quiz online và quiz đã lưu cùng render qua `QuizItem` (cây giống hệt nhau).
+- "Không tới được server" (`isUnreachable`): query chưa có dữ liệu và (tạm dừng, lỗi mạng, hoặc đang chạy trong lúc `navigator.onLine` false). Vế cuối cần vì onlineManager của TanStack v5 không đọc `navigator.onLine` lúc tải trang nên query vẫn chạy, và postgrest-js 2.x tự thử lại GET lỗi mạng 3 lần (1 s, 2 s, 4 s) trước khi TanStack thử thêm: không có vế này, tải lại trang lúc mất mạng chờ ~15 s mới thấy bản lưu. Server sập mà trình duyệt vẫn báo online thì vẫn phải chờ chừng đó.
+- Trình duyệt báo offline (`useBrowserOffline`) và danh tính có bản lưu: `PwaUpdater` hiện nút "Đang offline · n quiz đã lưu" (ẩn khi đang làm bài và ở trang mục `/s/:space/:item`, nơi quiz đã lưu mở sẵn kèm băng "đang dùng bản đã lưu" và nút nổi sẽ che thanh "Bắt đầu" dính đáy; ẩn trong lúc hộp của nó mở) mở hộp liệt kê theo không gian (`useOfflineLibrary` → `QuizCache.listSpaces`). Cần cho bản cài (không có thanh địa chỉ) và trang chủ (danh sách không gian cần mạng).
+- Xoá: `get_quiz` trả `not_found` / `forbidden` / `need_password`… → xoá quiz đó; `space_access` online ≠ `ok` → xoá cả không gian; `SIGNED_OUT` hoặc `SIGNED_IN` bằng uid khác → xoá mọi bản của danh tính cũ. `AuthProvider` reset `queryKeys.quizzes.all` và `queryKeys.offline.all` khi danh tính đổi.
+- Tiến độ: outbox `sv:progress-outbox:v1:<uid>` của tài khoản gửi lại khi có sự kiện `online` (trang quiz đang mở, `useAccountProgressStore`). Tải lại trang lúc offline thì hồ sơ chưa tải được nên trình làm bài chạy như khách.
+- Ngoài phạm vi: bài học, PDF, HTML; trang chủ khi offline vẫn chờ mạng (lối vào là nút "Quiz đã lưu").

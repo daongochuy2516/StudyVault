@@ -212,6 +212,16 @@ Supabase Auth phải **bật** "Allow new users to sign up", vì đăng nhập �
 
 `raw_user_meta_data` do client tự ghi, nên **chỉ** dùng để đọc mã và tên hiển thị, không bao giờ để quyết định vai trò.
 
+### 6.2 Mời qua email, đặt lại mật khẩu qua email (Phase 6, D-48)
+
+Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `SMTP_CONFIGURED`, checklist ở [deployment-and-ops §3.4](../plan/deployment-and-ops.md)).
+
+- `admin-users` `invite` `{ email, display_name, role, space_id?, delivery }` (chỉ admin, như mọi action): `createUser` với `app_metadata.provisioned_by = 'admin'`, **không mật khẩu**, `email_confirm: true` → `handle_new_user` cho qua như tài khoản admin tạo (mục 6.1, bước 4), không cần mã mời, không phụ thuộc `signup_enabled`. Vai trò chỉ `member` / `editor` (mời thẳng admin bị từ chối `invalid_role`). `space_id` → thêm `space_members` vai trò `viewer` bằng service_role; không gian không tồn tại bị chặn trước khi tạo tài khoản.
+- Liên kết là loại `recovery` trỏ về `/welcome`: gửi qua GoTrue (`resetPasswordForEmail`, cần SMTP) hoặc trả về cho admin copy (`generateLink`). Ai có liên kết đặt được mật khẩu cho tài khoản đó trong thời hạn (`GOTRUE_MAILER_OTP_EXP`, mặc định 1 giờ, dùng một lần), nên giao diện nhắc chỉ gửi riêng. `send-link { email, delivery }` lấy liên kết mới, **chỉ cho tài khoản còn chờ kích hoạt** (`user_metadata.sv_welcome` hoặc chưa đăng nhập lần nào) và không bao giờ cho admin (`409 not_pending`): liên kết đăng nhập được mà không đổi mật khẩu, mở cho tài khoản đang dùng thì admin vào được tài khoản người khác mà họ không hay. Thư mời luôn trỏ về tên miền chính (`STUDYVAULT_SITE_URL`); chỉ liên kết "tự gửi" mới theo `Origin` của admin. Không gian trong thùng rác bị coi như không có.
+- `capabilities` trả `{ smtp }` để giao diện biết có được chọn "Gửi email" không.
+- Người dùng tự đặt lại: `/forgot-password` gọi `resetPasswordForEmail` (Turnstile, giới hạn gửi của GoTrue), không dò được email: GoTrue trả 200 cho email lạ nhưng 429 / 500 chỉ với email có thật, nên giao diện chỉ báo lỗi captcha / mạng / email sai dạng, còn lại hiện màn "kiểm tra hộp thư" như khi gửi được. Link về `/reset-password`, phiên từ link được `updateUser({ password })`.
+- `user_metadata.sv_welcome` (client ghi được) để mẫu thư chọn lời "mời" hay "đặt lại" và để giao diện bắt người được mời về `/welcome` cho tới khi đặt mật khẩu (`setNewPassword` và admin `reset-password` xoá cờ); không quyết định quyền gì, sửa cờ chỉ ảnh hưởng chính người đó.
+
 ## 7. Cái bẫy cần nhớ
 
 1. **Policy SELECT bị gọi cho từng dòng.** `can_view_space` phải rẻ: có index `space_grants(user_id, space_id)`, `items(space_id)`. Trong policy viết `(select auth.uid())` để Postgres chỉ tính một lần cho cả câu.
@@ -258,3 +268,33 @@ Editor chỉ cùng sửa được khi tài khoản **vẫn** là editor: hạ v�
 - `/admin` cần editor hoặc admin; editor vào `/admin` được chuyển tới `/admin/spaces`. `/admin/users`, `/admin/invites`, `/admin/settings` chỉ admin (người khác thấy 404). `/admin/import` dùng chung cho admin và editor (thay phần "chỉ admin" của D-30).
 - Danh sách không gian của editor đọc qua `list_editable_spaces()` (`security invoker`, nên RLS quyết định); không gian cùng sửa có nhãn riêng.
 - Tab "Thành viên" (`?tab=members`) hiện cho người sửa được; chỉ chủ và admin thấy ô thêm, đổi vai trò, gỡ. Tab "Truy cập" với người cùng sửa hiện ở dạng chỉ đọc kèm ghi chú.
+
+## 9. Thùng rác 30 ngày (Phase 6, migration 015, D-42)
+
+Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 30 ngày (`trash_retention()`), rồi xoá hẳn. Sáu luật:
+
+| | Luật | Chặn ở đâu |
+| --- | --- | --- |
+| R1 | Người học (không sửa được không gian) thấy không gian / mục trong thùng rác là `not_found` | `can_view_space` / `can_view_item` (có từ trước) |
+| R2 | Người sửa được không gian (`can_edit_space`) vẫn **đọc** được mục trong thùng rác (xem trước khi khôi phục) | `can_edit_item` **giữ nguyên**: đổi nó là đổi ngầm cờ của `get_quiz`, nguồn của `get_lesson`, `quiz_stats` và policy của 012 / 014 |
+| R3 | Mọi thao tác **ghi nội dung** vào mục trong thùng rác, hoặc vào không gian trong thùng rác, báo `in_trash` (P0001) | Hàm chỉ dùng cho ghi: `space_live`, `item_live`, `can_write_space` = `can_edit_space` ∧ `space_live`, `can_write_item` = `can_edit_item` ∧ `item_live`; các RPC ghi kiểm `in_trash` ngay sau `forbidden`; trigger `check_item_row`, `spaces_trash_guard` |
+| R4 | Danh sách và số liệu tổng hợp bỏ dòng trong thùng rác | Các RPC đọc (có từ trước, test lại ở 015) |
+| R5 | Xoá hẳn = `DELETE` (cascade) + đưa đường dẫn R2 vào hàng đợi `storage_gc_queue` | `purge_space`, `purge_item`, `purge_expired_trash` |
+| R6 | Khôi phục mục cần không gian còn sống | `restore_item` → `space_in_trash` |
+
+**Ai làm gì**
+
+| RPC | Quyền | Ghi chú |
+| --- | --- | --- |
+| `trash_space(id)` / `restore_space(id, new_slug)` / `purge_space(id)` | `can_manage_space` (chủ, admin) | Người cùng sửa: `forbidden` |
+| `trash_item(id)` / `restore_item(id, new_slug)` / `purge_item(id)` | `can_edit_space` | `trash_item` / `purge_item` trong không gian đã vào thùng rác: `space_in_trash` (mục đi theo không gian) |
+| `list_trash()` | admin, editor (còn lại `forbidden`) | Không gian mình quản lý được; mục mình sửa được nằm trong không gian còn sống |
+| `claim_storage_gc(limit)` / `ack_storage_gc(ids)` | admin | Hàng đợi không có policy, `anon` / `authenticated` không có quyền trên bảng |
+| `purge_expired_trash()` | không cấp cho client | Job pg_cron (đề xuất `supabase/proposals/015b_purge_trash.sql`, chờ chủ dự án) |
+
+- Chỉ RPC thùng rác đổi được `deleted_at`: chúng đặt cờ giao dịch `studyvault.trash_rpc = 'on'`. Không phải admin tự `UPDATE deleted_at` / `deleted_by` → `forbidden_field`; khi INSERT, hai cột này bị trigger đặt về null.
+- Dòng còn nằm trong thùng rác chỉ được UPDATE `sort_order` / `updated_at` (giữ `reorder_spaces` của admin chạy được); đổi cột khác → `in_trash`. `spaces_update` / `items_update` USING vẫn là `can_edit_space` để lỗi rõ ràng thay vì "0 dòng" lặng lẽ.
+- Slug của dòng trong thùng rác vẫn được giữ: tạo không gian / mục trùng slug → `slug_taken` (detail `in_trash`). Khôi phục khi slug đã bị dùng thì truyền `new_slug`.
+- R2: `can_write_content_object` cần không gian và mục còn sống (không ký URL upload vào thùng rác). `can_write_public_media` (ảnh bìa) cần `can_edit_space` và **không có** dòng không gian đang trong thùng rác, nên admin vẫn xoá được ảnh bìa của không gian đã xoá hẳn khi dọn hàng đợi.
+- Dọn file: trang `/admin/trash` của admin gọi `claim_storage_gc` → Edge Function `files` action `delete` theo vùng → `ack_storage_gc` các đường dẫn đã xoá. Hàng đã nhận mà không ack thì sau 15 phút nhận lại được (`attempts` + 1), tối đa 10 lần (`storage_gc_max_attempts()`), sau đó thành dòng chết nằm lại bảng. Edge Function từ chối cả lô (403) hay báo xoá thiếu (`deleted` < số đường dẫn) thì client thử từng đường dẫn, chỉ ack đường dẫn đã xoá.
+- INSERT `items` của người không phải admin luôn được `id` do server sinh (như `spaces` ở 011): không tạo lại được mục trùng id mục đã xoá hẳn, nên đường dẫn R2 trong hàng đợi luôn còn xoá được.

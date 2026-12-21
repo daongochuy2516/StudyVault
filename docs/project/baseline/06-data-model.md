@@ -83,6 +83,7 @@ RLS: chỉ admin đọc / ghi. Người chưa đăng nhập kiểm mã qua RPC `
 | `sort_order` | int not null default 0 | Thứ tự ở trang chủ |
 | `owner_id` | uuid FK → `profiles` | |
 | `deleted_at` | timestamptz | Xoá mềm (Phase 6) |
+| `deleted_by` | uuid FK → `profiles` on delete set null | Ai đưa vào thùng rác (015, D-42); chỉ RPC thùng rác ghi |
 
 Ràng buộc: `visibility = 'password'` thì phải có dòng `space_secrets` (kiểm tra ở RPC xuất bản `publish_space`, vì RLS không kiểm tra liên bảng được).
 
@@ -140,6 +141,7 @@ Dùng từ migration 011 (D-36, [04 §8](04-access-control.md#8-biên-tập-viê
 | `status` | text not null default `'draft'` (`'draft'` / `'published'`) | |
 | `created_by` | uuid FK → `profiles` | |
 | `deleted_at` | timestamptz | Phase 6 |
+| `deleted_by` | uuid FK → `profiles` on delete set null | Ai đưa vào thùng rác (015, D-42); chỉ RPC thùng rác ghi |
 
 Mỗi `type` có đúng một bảng con, khoá chính là `item_id`:
 
@@ -241,6 +243,22 @@ Ghi bằng RPC `set_item_file` (009, sau khi PUT lên R2; trả `previous_path` 
 
 Bài học chỉ nên gọi ảnh dùng chung hoặc ảnh của chính bài (D-35): giao diện dùng lại ảnh trùng `sha256` và tính "ảnh còn thiếu" trong tập đó. Gắn file / đăng ký asset mà mất phản hồi (lỗi mạng) thì client đọc lại dòng theo `storage_path` trước khi xoá file vừa upload: giao dịch có thể đã commit, `can_delete_content_object` không kiểm dòng còn trỏ tới file.
 
+### `storage_gc_queue` (Phase 6, 015, D-42)
+
+Hàng đợi đường dẫn R2 chờ xoá sau khi xoá hẳn không gian / mục (thùng rác, [04 §9](04-access-control.md#9-thùng-rác-30-ngày-phase-6-migration-015-d-42)).
+
+| Cột | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `id` | bigint identity PK | |
+| `area` | text not null, check in (`'content'`, `'public'`) | Vùng R2 của Edge Function `files` |
+| `path` | text not null, 3–512 ký tự | Không gồm tiền tố `studyvault/<area>/`; unique (`area`, `path`) |
+| `space_id` | uuid (không FK) | Không gian gốc, để tra cứu |
+| `enqueued_at` | timestamptz not null default now() | |
+| `claimed_at` | timestamptz | Lần nhận gần nhất; quá 15 phút chưa ack thì nhận lại được |
+| `attempts` | int not null default 0 | Số lần đã nhận; từ `storage_gc_max_attempts()` (10) trở lên thì `claim_storage_gc` bỏ qua (dòng chết) |
+
+RLS bật, không có policy, thu hồi mọi quyền của `anon` / `authenticated`: chỉ đọc ghi qua RPC `claim_storage_gc` / `ack_storage_gc` (admin). Index `storage_gc_queue_claim_idx (claimed_at nulls first, id)`. `spaces` / `items` có thêm index một phần `(deleted_at) where deleted_at is not null` và index `deleted_by`.
+
 ## 5. Cài đặt site
 
 ### `site_settings`
@@ -318,6 +336,10 @@ Migration `014_annotations.sql` (P6-17; tô sáng / ghi chú / nét vẽ của P
 Index (`user_id`, `item_id`) và (`item_id`). Trigger `check_annotation_row` (before insert / update, security definer): người gọi qua API phải là tài khoản thật, ghi cho chính mình, xem được mục (không thì `forbidden`, kể cả mục không tồn tại: không lộ id hay loại mục); loại mục (`item_type_mismatch`, detail `annotation`); hình dạng anchor; `ink`; ≤ 2000 dòng mỗi (người, mục) (`annotation_limit`, khoá advisory theo (người, mục) chống ghi đồng thời lọt giới hạn); `user_id` / `item_id` không đổi (`invalid_annotation`, detail `immutable`).
 
 RLS: select / insert / update khi `user_id = (select auth.uid())` + `is_account()` + `can_view_item(item_id)` (mất quyền xem mục là dòng bị ẩn, có quyền lại thì hiện lại); delete khi `user_id = auth.uid()` + `is_account()`. `DELETE` có `WHERE` / `RETURNING` đọc cột cũng phải qua policy select, nên `delete … where id = …` không xoá được dòng đã ẩn: xoá bằng RPC `delete_my_annotations` (riêng `DELETE` không `WHERE` chỉ qua policy delete, xoá cả dòng đã ẩn của chính mình: vô hại). **Đọc nhiều dòng phải qua RPC `my_annotations` / `my_bookmarks`, không select thẳng bảng**: `can_view_item` là hàm SQL security definer không inline được (~2 ms mỗi lần), policy gọi nó mỗi dòng (2000 dòng ≈ 4 s, quá `statement_timeout` 8 s khi xuất vài nghìn dòng); hai RPC kiểm một lần mỗi mục (CTE `materialized`, ~60 ms cho 2000 dòng). Policy chỉ là lưới an toàn cho ghi / xoá theo id. Quyền bảng: `authenticated` có select, delete, insert (`id`, `user_id`, `item_id`, `kind`, `anchor`, `color`, `label`, `note_md`, `ink`), update (`kind`, `anchor`, `color`, `label`, `note_md`, `ink`); `anon` không có gì. Xoá tài khoản / mục là xoá theo.
+
+### Tô sáng, ghi chú, nét vẽ (P6-14)
+
+Không thêm migration, dùng bảng `annotations` của 014. Client tự sinh `id` (cập nhật lạc quan, không chờ server trả id). Tô sáng không ghi chú là `kind = 'highlight'`, có ghi chú là `'note'` (thêm / xoá ghi chú đổi qua lại; nét vẽ giữ `'ink'`). Bài học: anchor `{ heading?, quote, prefix, suffix, offset }` (offset tính trên chữ của bài đã gộp khoảng trắng). PDF tô sáng: `{ page, rects, quote? }`; nét vẽ: anchor `{ page }`, `ink = { v: 1, width (0.0005..0.05, theo bề rộng trang), points: [[x, y], …] (1..8000 điểm, 0..1, 4 chữ số thập phân) }`; client tính kích thước theo `ink::text` của Postgres (có dấu cách sau `,` và `:`) để không vượt 65 536 byte. Anchor cũng vậy (`fitAnchor`, trong `parseReaderAnnotation`, đường ghi của mọi dòng): bỏ surrogate lẻ (jsonb từ chối, 22P02), cả anchor ≤ 4096 byte của `anchor::text` (CJK / chữ có dấu 3 byte mỗi ký tự: trích dẫn 1000 ký tự + 50 khung PDF vượt); thừa thì bài học bỏ `prefix`, `suffix`, rồi `heading`, cuối cùng mới cắt `quote`; PDF cắt `quote` (chỉ để hiển thị) và thêm "…". Khách: localStorage `sv:annot:v1:guest:<itemId>` (cùng schema zod với dòng server, ≤ 500 mỗi mục); chuyển vào tài khoản là insert nhiều dòng một lần (id mới) rồi xoá bản trên máy. Trang /me đọc `my_annotations(null, ['highlight','note'])` rồi select `items` (RLS) lấy tên mục / không gian theo lô 100 id.
 
 ## 7. Nhật ký (Phase 6)
 
@@ -403,6 +425,12 @@ Bản admin sửa của mẫu prompt (P6-08, 08 §3.1). `template_id` text PK (`
 | `undo_import_run(p_run_id, p_force = false)` (P6-07, 012) | `can_edit_item` | Hoàn tác lần mới nhất chưa hoàn tác; lỗi `not_latest` / `already_undone` / `not_undoable` / `stale` (gửi lại `p_force = true`) / `undo_conflict`; trả `{ restored, deleted, reinserted }` |
 | `my_annotations(p_item_id, p_kinds)` (P6-17) | `is_account()` | Dòng `annotations` của tôi ở một mục hoặc mọi mục (null), lọc loại (null = mọi loại; mảng rỗng / loại lạ = `invalid_input`, detail `kinds`), chỉ mục còn xem được (không xem được / không tồn tại → `[]`): `[{ id, item_id, kind, anchor, color, label, note_md, ink, created_at, updated_at }]`, cũ trước. Đường đọc chính (trình đọc, xuất dữ liệu): kiểm quyền một lần mỗi mục |
 | `delete_my_annotations(p_item_id, p_kinds)` (P6-17) | `is_account()` | Xoá dòng `annotations` của tôi: một mục hoặc tất cả (null), lọc loại (null = mọi loại; mảng rỗng / loại lạ = `invalid_input`, detail `kinds`); xoá được cả dòng đã ẩn vì mất quyền; trả số dòng đã xoá |
+| `trash_space(p_space_id)` / `trash_item(p_item_id)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Đưa vào thùng rác, idempotent, trả mốc xoá hẳn (`deleted_at` + 30 ngày); `trash_item` trong không gian đã trong thùng rác → `space_in_trash` |
+| `restore_space(p_space_id, p_new_slug = null)` / `restore_item(p_item_id, p_new_slug = null)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Khôi phục, trả `{ id, slug }` (mục thêm `space_id`); slug đã bị dùng → `slug_taken`, truyền `p_new_slug`; mục trong không gian đã trong thùng rác → `space_in_trash` |
+| `purge_space(p_space_id)` / `purge_item(p_item_id)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Chỉ dòng đã trong thùng rác (`not_in_trash`); `purge_item` khi không gian đang trong thùng rác → `space_in_trash`; xoá hẳn (cascade), đưa `item_files` / `assets` (vùng `content`) và ảnh bìa `covers/<space_id>/…` (vùng `public`) vào `storage_gc_queue`; trả mảng đường dẫn |
+| `list_trash()` (P6-04, 015) | admin / editor | `{ spaces: [{ id, slug, title, visibility, status, deleted_at, deleted_by, deleted_by_name, purge_at, item_count }], items: [{ id, slug, title, type, status, space_id, space_slug, space_title, deleted_at, deleted_by, deleted_by_name, purge_at, question_count }] }` |
+| `claim_storage_gc(p_limit = 100)` / `ack_storage_gc(p_ids)` (P6-04, 015) | admin | Nhận tối đa 1..500 dòng (`for update skip locked`, `attempts` + 1, bỏ dòng có `attempts` ≥ 10) trả `(id, area, path)`; ack xoá dòng, trả số dòng đã xoá |
+| `purge_expired_trash()` (P6-04, 015) | không cấp cho client | Xoá hẳn mọi dòng quá 30 ngày (job pg_cron, chờ chủ dự án); trả `{ spaces, items }` |
 
 ## 9. Quy ước migration
 

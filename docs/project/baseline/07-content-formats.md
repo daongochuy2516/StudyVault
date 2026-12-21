@@ -121,6 +121,8 @@ Chữ cái `A`…`J` ứng với phương án thứ 1…10. Khi lưu, web đổi
 | `E_EMPTY` | Đề hoặc phương án rỗng sau khi bỏ khoảng trắng |
 | `E_LIMIT` | > 2000 câu trong một lần nhập, hoặc vượt độ dài |
 
+`E_EMPTY` còn bắt đáp án `short_text` có ký tự nhưng chuẩn hoá ra rỗng (chỉ dấu kết hợp, khoảng trắng lạ như NEL, U+001C…), kèm `params.reason = 'normalized'`: cùng phép chuẩn hoá với lúc chấm (`normalizeShortText` = `progress_normalize_text`), khớp trigger `questions_short_text_check` của `013_srs.sql`. Không đổi định dạng (server đã từ chối từ 013), nên không tăng `version`.
+
 **Cảnh báo (cho lưu, hiện để duyệt):**
 
 | Mã | Điều kiện |
