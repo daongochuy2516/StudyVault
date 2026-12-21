@@ -1,6 +1,6 @@
 # Tài liệu thử cho mẫu prompt AI
 
-Dùng cho P3-30 … P3-35 (xem [ai-template-log.md](../ai-template-log.md)). Các file thử **không** nằm trong repo (lớn, sinh lại được); file này ghi chúng là gì và cách sinh lại. Đáp án chuẩn duy nhất được commit là [`tests/fixtures/trietgk1-data.js`](../../../../tests/fixtures/trietgk1-data.js) (`window.QUIZ_DATA = { banks: [{ id, name, desc, qs: [{ n, q, o, a, k? }] }] }`, `a` đếm từ 0).
+Dùng cho P3-30 … P3-35 (xem [ai-template-log.md](../ai-template-log.md)). Các file thử **không** nằm trong repo (lớn, sinh lại được); file này ghi chúng là gì và cách sinh lại. Đáp án chuẩn duy nhất được commit là [`frontend/tests/fixtures/trietgk1-data.js`](../../../../frontend/tests/fixtures/trietgk1-data.js) (`window.QUIZ_DATA = { banks: [{ id, name, desc, qs: [{ n, q, o, a, k? }] }] }`, `a` đếm từ 0).
 
 | File | Cỡ | Nội dung | Dùng cho |
 | --- | --- | --- | --- |
