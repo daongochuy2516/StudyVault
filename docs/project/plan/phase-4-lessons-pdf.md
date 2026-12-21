@@ -37,7 +37,7 @@
 | --- | --- | --- | --- |
 | P4-15 | Upload `.html` tự chứa | ≤ 10 MB; cảnh báo nếu có tham chiếu file ngoài tương đối (`src="x.js"`) vì sẽ không tải được | ☑ |
 | P4-16 | `HtmlFrame` | Tải nội dung qua phiên hiện tại → `<iframe sandbox="allow-scripts allow-popups allow-modals" srcdoc>` (không `allow-same-origin`); chiều cao đầy khung; nút toàn màn hình | ☑ |
-| P4-17 | Thử CSP + origin sandbox | `srcdoc` thừa hưởng CSP của app nên script inline của `nmthck1` sẽ bị chặn. Dựng site Netlify thứ hai `studyvault-sandbox` (trang loader + CSP riêng), iframe trỏ tới đó, gửi HTML qua `postMessage` (kiểm `origin` hai chiều). Ghi thành `D-xx` | ◐ Worker `studyvault-sandbox` đã deploy (2026-12-21, stvsandbox.daongochuy.qzz.io/loader, CSP sandbox + frame-ancestors đã kiểm); chờ đặt `VITE_SANDBOX_ORIGIN=https://stvsandbox.daongochuy.qzz.io` trên Netlify |
+| P4-17 | Thử CSP + origin sandbox | `srcdoc` thừa hưởng CSP của app nên script inline của `nmthck1` sẽ bị chặn. Dựng site Netlify thứ hai `studyvault-sandbox` (trang loader + CSP riêng), iframe trỏ tới đó, gửi HTML qua `postMessage` (kiểm `origin` hai chiều). Ghi thành `D-xx` | ☑ Worker `studyvault-sandbox` đã deploy (2026-12-21, stvsandbox.daongochuy.qzz.io/loader, CSP sandbox + frame-ancestors đã kiểm); `VITE_SANDBOX_ORIGIN` đã đặt trên Netlify và có trong bản build prod, `frame-src` của app có origin này (kiểm 2026-12-22) |
 
 ### D. Nhập bài học bằng AI
 
