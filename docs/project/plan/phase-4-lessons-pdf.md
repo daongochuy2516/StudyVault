@@ -45,7 +45,7 @@
 | --- | --- | --- | --- |
 | P4-20 | Mẫu `lesson-convert`, `lesson-solve-exam` | [08 §4.5–4.6](../baseline/08-ai-import-assistant.md#45-lesson-convert-chuyển-tài-liệu-thành-bài-học) | ☑ |
 | P4-21 | Wizard nhận SVLF | Bóc khối ```markdown; kiểm tra; liệt kê `asset:` còn thiếu kèm ô upload ngay trong wizard; xem trước bằng trình đọc; lưu vào mục bài học | ☑ |
-| P4-22 | Thử `lesson-solve-exam` với đề `nmthck1` | Ghi vào `ai-template-log.md` | ◐ 2026-12-22: bản chuyển làm bằng script theo luật định dạng của mẫu v4, áp vào `nmthck1` (luật định dạng dùng tốt, 0 lỗi / 0 cảnh báo; luật nhiệm vụ không hợp đề tự luận mở đã có lời giải, gợi ý cải tiến ở [log](ai-template-log.md#p4-22--lesson-solve-exam-v4-với-nmthck1-2026-12-22)). Chưa chạy với AI thật trên 3 PDF đề, gộp vào P7-06 |
+| P4-22 | Thử `lesson-solve-exam` với đề `nmthck1` | Ghi vào `ai-template-log.md` | ☑ 2026-12-22: bản chuyển làm bằng script theo luật định dạng của mẫu v4, áp vào `nmthck1` (luật định dạng dùng tốt, 0 lỗi / 0 cảnh báo; luật nhiệm vụ không hợp đề tự luận mở đã có lời giải, gợi ý cải tiến ở [log](ai-template-log.md#p4-22--lesson-solve-exam-v4-với-nmthck1-2026-12-22)). Chạy thật với AI (Claude) trên cả 3 PDF đề: 3 lô, 15/15 câu, đề chép khớp PDF, wizard nối lô 0 lỗi / 0 cảnh báo ([log](ai-template-log.md#chạy-thật-với-claude-2026-12-22)) |
 
 ### E. Test và chuyển dữ liệu
 

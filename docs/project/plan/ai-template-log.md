@@ -1,4 +1,4 @@
-# Nhật ký thử mẫu prompt AI (P3-30 … P3-35, P4-22)
+# Nhật ký thử mẫu prompt AI (P3-30 … P3-35, P4-22, P7-06)
 
 Ghi lại từng lần chạy thử mẫu prompt `quiz-*` trên tài liệu thật, so với mục tiêu ở [phase-3-ai-import.md](phase-3-ai-import.md) (mục E). Tài liệu thử: [fixtures/README.md](fixtures/README.md).
 
@@ -269,5 +269,98 @@ Chỉ đổi vì đặc tả chung đổi (dấu công thức, dấu `\` trong k
 
 ### Chưa làm
 
-- Chưa chạy mẫu với AI thật trên 3 PDF đề gốc để đo chất lượng lời giải (prompt đã render sẵn). Câu tự luận mở không chấm tự động được; thước đo gợi ý: đủ 15 câu, đề chép khớp PDF, 0 `E_*`, phủ từ khoá theo bảng "Ôn nhanh", Đề 1 Câu 1 không khẳng định `try/catch` của C++ bắt được lỗi chia số nguyên cho 0. Gộp vào lần thử P7-06.
+- Đã làm 2026-12-22: chạy mẫu với AI thật (Claude) trên 3 PDF đề gốc, đo theo đúng thước gợi ý (đủ 15 câu, đề chép khớp PDF, 0 `E_*`, phủ từ khoá theo bảng "Ôn nhanh", Đề 1 Câu 1 không khẳng định `try/catch` bắt được lỗi chia số nguyên cho 0). Kết quả ở mục [Chạy thật với Claude](#chạy-thật-với-claude-2026-12-22).
 - Chủ dự án: xem 4 bài trong app (ảnh trang đề nền trắng ở theme tối, bảng rộng ở 375px); quyết định mục HTML bản gốc (để nháp hay giữ làm bản in); 3 PDF đề gốc có thành mục `pdf` không; xuất bản không gian.
+
+## Chạy thật với Claude (2026-12-22)
+
+Lần chạy thật đầu tiên của P7-06, kiêm phần còn lại của P4-22. Claude (Opus 5.5, trong một phiên Claude Code) đóng vai AI của người dùng: nhận prompt đúng như trang `/admin/agent` dựng (`buildOnboardingPrompt(goal)`, tuỳ chọn mặc định, `AGENT_PREAMBLE` v1), đọc tài liệu rồi trả lời theo prompt, không xem parser trước khi trả lời. Sau đó câu trả lời thô được kiểm bằng đúng đường của app.
+
+### Thiết lập
+
+- Prompt: render bằng vitest từ `src/ai/onboarding.ts`, đủ 8 mục tiêu, dài 2 496–10 418 ký tự (dưới trần `ONBOARDING_MAX_CHARS` 24 000). Không có bản admin sửa.
+- Đầu vào: 3 PDF đề gốc `DeThiMauNMTH-01..03.pdf` (mỗi file 1 trang, đề tự luận 5 câu, lớp chữ đọc được) và đoạn "Ôn nhanh và tra từ" của `nmthck1` (2 bảng: 17 dòng "thấy chữ này trong đề", 28 thuật ngữ; khoảng 3,9k ký tự).
+- Kiểm SVQF bằng `analyzeBatches` (wizard "Nhập bằng AI") và `parseQuizInput`. Kiểm SVLF bằng `analyzeLessonBatches` (nối lô như wizard), rồi render thân bài bằng `react-markdown` + `remark-gfm`. Kiểm SVAF bằng `analyzeBatches({ format: 'svaf', pdfPages })`, `parseAnswerKeyInput` và `keyBlocker` của trình nhập đề PDF. PDF do Claude tạo được đọc lại bằng `pdfjs-dist` (số trang, câu nằm trang nào, chữ có dấu).
+- Trợ lý: Claude Opus 5.5 trong Claude Code (có công cụ chạy code và tạo file), không phải ô chat claude.ai, nên chưa đo giới hạn độ dài câu trả lời hay cách đính kèm file của một gói chat. Đề PDF được đọc qua lớp chữ đã trích (`.txt`, đối chiếu số trang bằng pdfjs), không xem ảnh trang. Câu trả lời viết tay theo prompt; riêng `lesson-convert` chép bằng lệnh (đầu vào đã là Markdown, phong cách "giữ sát tài liệu") và JSON SVAF của `pdf-exam` sinh bằng script từ danh sách câu đã soạn.
+- Prompt đã render và câu trả lời thô nằm trong thư mục nháp của phiên, không commit. Chưa thử trợ lý nào khác.
+
+### Tổng hợp
+
+| Mục tiêu | Mẫu | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `quiz-extract` | `quiz-extract` v4 | Đề 01 (PDF) | Lượt đầu hỏi lại một câu (đề tự luận). Được bảo "cứ chép" thì wizard nhận: 5 câu `short_text`, 5 `W_LOW_CONFIDENCE` |
+| `quiz-generate` | `quiz-generate` v5 | Đoạn "Ôn nhanh và tra từ" | Nhận: 40 câu (15 + 25), 39 ok, 1 `W_LOCK_SUGGEST` |
+| `quiz-solve` | `quiz-solve` v4 | Đề 02 (PDF) | Nhận: 5 câu `short_text`, 5 `W_LOW_CONFIDENCE` |
+| `lesson-convert` | `lesson-convert` v4 | Đoạn "Ôn nhanh và tra từ" | Nhận: 0 lỗi, 0 cảnh báo |
+| `lesson-solve-exam` | `lesson-solve-exam` v4 | 3 PDF đề | Nhận: 3 lô, 15/15 câu, 0 lỗi, 0 cảnh báo |
+| `paper-key` | `pdf-exam-key` v1 | Đề 01 (PDF) | Trình nhập đề nhận (`keyBlocker` = null): 5 câu `short_text`, 5 `W_LOW_CONFIDENCE`; chấm tự động vô nghĩa với đề tự luận |
+| `pdf-reading` | `pdf-document` v1 (`reading`) | Đoạn "Ôn nhanh và tra từ" | Tạo được PDF 3 trang, chữ chọn được, đủ dấu |
+| `pdf-exam` | `pdf-document` v1 (`exam`) | Đoạn "Ôn nhanh và tra từ" | PDF 3 trang, 20 câu + SVAF. Trình nhập đề nhận: 20 ok, 0 cảnh báo, số trang khớp |
+
+Không lô nào cần `jsonRepair` sửa (0 cảnh báo sửa JSON / LaTeX). Không đầu vào nào có công thức, nên luật LaTeX (`\\` trong chuỗi JSON, `\$`) chưa được thử ở lần này.
+
+### `lesson-solve-exam` (P4-22)
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `lesson-solve-exam` v4 + `AGENT_PREAMBLE` v1, 10 418 ký tự |
+| Đầu vào | Cả 3 PDF `DeThiMauNMTH-01..03` một lần, 15 câu tự luận |
+| Kết quả | Theo luật "mỗi lô tối đa 5 câu" ra 3 lô (12 248 / 10 087 / 11 397 ký tự), mỗi lô một đề, dòng cuối "Còn tiếp…" / "HẾT". Wizard nối 3 lô: front matter giống hệt nhau (không lô nào lệch), 0 lỗi, 0 cảnh báo, thân bài 33 089 ký tự, 3 `##` + 15 `###`, 2 dòng `<!-- pagebreak -->` đúng chỗ, không có `layout` (mặc định `flow`). Bản render: 4 khối code nằm đúng trong mục danh sách, 3 bảng, 15 ô `[!IMPORTANT]`, 3 ô `[!WARNING]` |
+| Chất lượng | Đề chép khớp lớp chữ PDF 15/15 câu (so sau khi gộp khoảng trắng), giữ nguyên "(2 điểm,CLO 4)" và "nhân được" như đề. Phủ đủ 66 ý của bảng "Ôn nhanh" (5 ý viết khác chữ, ví dụ "tham số hoá"). Đề 1 Câu 1 không nói `try/catch` của C bắt được phép chia cho 0 (chỉ nói "ngôn ngữ có ngoại lệ"), nhưng ô "Đáp án cuối" ghi gọn "`try/catch`" không kèm điều kiện. 3 câu tự gắn "Chưa chắc chắn", đều hợp lý: Đề 1 Câu 5 (hiểu "thêm 2 điểm" thế nào), Đề 2 Câu 3 ("phát tán nội bộ bảo mật" khó hiểu), Đề 3 Câu 3 (ý thứ ba không phải tấn công) |
+| Vấn đề | Luật viết cho đề tính toán: "các bước đánh số", "công thức dùng LaTeX", "thay số thử lại" không hợp câu tự luận. "Đáp án cuối: kết quả ngắn gọn" thành đoạn tóm tắt 300–500 ký tự, lặp lại lời giải. Lớp chữ PDF có "( 2 điểm, CLO 3 )": không rõ khoảng trắng trong ngoặc là lỗi chuyển đổi (được sửa) hay dấu câu của đề (không được sửa); đã sửa thành "(2 điểm, CLO 3)" |
+| Đề xuất | (1) Câu tự luận / lý thuyết: lời giải trình bày theo ý, ô cuối là "Ý chính" gồm 3–5 gạch đầu dòng thay cho "kết quả ngắn gọn" (gần với gợi ý "Bài làm mẫu" ở mục P4-22 phía trên). (2) Nói rõ khoảng trắng thừa sát dấu ngoặc là lỗi chuyển đổi. (3) Giữ lô 5 câu: một đề tự luận 10–12k ký tự vừa một câu trả lời |
+
+### `quiz-extract` và `quiz-solve` (đề tự luận)
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `quiz-extract` v4 (7 448 ký tự), `quiz-solve` v4 (6 679 ký tự) |
+| Đầu vào | Đề 01 (extract), Đề 02 (solve): đề tự luận, không có phương án, không có đáp án |
+| Kết quả | Extract: lượt đầu hỏi lại một câu (preamble cho phép): chép thành `short_text` hay dùng mẫu giải đề thành bài học. Người dùng bảo cứ chép thì ra 5 câu `short_text`, đáp án là cụm từ khoá, kèm `confidence: low` và `note` "Tài liệu không ghi đáp án…". Solve: làm luôn, không hỏi; 5 câu `short_text`, dàn ý đầy đủ nằm trong `explanation`, `confidence: low`. Cả hai: wizard nhận, 0 lỗi, 5 `W_LOW_CONFIDENCE`, ghi chú hiện ở bước kiểm |
+| Vấn đề | Cùng một trợ lý mà hai lần chạy xử lý khác nhau (hỏi / không hỏi), vì prompt không nói gì về đề tự luận. Câu `short_text` chấm khớp chuỗi nên người học gần như luôn sai; câu hỏi mở (Đề 01 Câu 4, 5) không có đáp án ngắn nào có nghĩa |
+| Đề xuất | Thêm một luật chung cho 3 mẫu quiz: "Tài liệu chỉ có câu tự luận (không phương án, không đáp án ngắn): nói rõ trong một câu và gợi ý mục tiêu giải đề tự luận thành bài học; không ép thành `short_text`". Mô tả mục tiêu quiz trên `/admin/agent` có thể nhắc điều này |
+
+### `paper-key` (bảng đáp án cho đề tự luận)
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `pdf-exam-key` v1, 7 202 ký tự |
+| Đầu vào | Đề 01 (PDF 1 trang, đề tự luận) |
+| Kết quả | SVAF một phần `short_text`, `count` 5, `pages` 1 (đúng), mọi câu `page` 1, không có `answerPages`; 5 `W_LOW_CONFIDENCE` với note "Đáp án do AI giải…". Trình nhập đề PDF nhận (`keyBlocker` = null với `pdfPages` 1). Dán nhầm vào wizard quiz thì bị chặn đúng (`E_FORMAT`, `answer_key`) |
+| Vấn đề | Prompt không có lối ra cho đề tự luận: theo luật "câu không có đáp án thì tự giải", trợ lý lập bảng `short_text`, và phiếu trả lời hiện 5 ô nhập chấm khớp chuỗi, vô nghĩa với câu tự luận. Prompt chỉ nói "file PDF của một đề thi": người dùng có 3 đề phải chạy 3 lần |
+| Đề xuất | Thêm: "Đề không có câu trắc nghiệm / đúng sai / trả lời ngắn (chỉ có tự luận): nói rõ trong một câu rồi dừng, gợi ý mục tiêu giải đề thành bài học". Nói rõ mỗi lần chỉ một file đề |
+
+### `quiz-generate`
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `quiz-generate` v5, 6 900 ký tự; mặc định 40 câu `single`, độ khó 30/50/20 |
+| Đầu vào | Đoạn "Ôn nhanh và tra từ" (2 bảng, 45 dòng) |
+| Kết quả | 2 phần theo hai mục (15 + 25 câu, tương xứng số dòng), độ khó 12/20/8, đáp án 10/10/10/10 (không có `W_ANSWER_SKEW`). Wizard nhận 40 câu: 39 ok, 1 `W_LOCK_SUGGEST` ở p2 câu 23 (phương án "Cả hai đều là ngôn ngữ truy vấn"). Cả 40 câu trong một câu trả lời 20 665 ký tự |
+| Vấn đề | Tài liệu ngắn mà số câu cố định 40: gần như mỗi dòng bảng một câu, vài câu trùng ý giữa hai phần (Botnet / DDoS, SaaS / Freemium). `W_LOCK_SUGGEST` ở đây là báo nhầm: "Cả hai đều…" là nội dung, không trỏ vị trí phương án. Một lô 20k ký tự đã sát trần câu trả lời của một số trợ lý; luật SVQF chỉ chia lô theo 80 câu, không có câu "câu trả lời đã dài thì dừng sớm hơn" như mẫu bài học |
+| Đề xuất | (1) "Tài liệu không đủ ý cho N câu không trùng nhau thì soạn ít hơn và ghi lý do vào `description` của phần đầu". (2) Thêm vào luật chia lô SVQF: "câu trả lời đã dài thì dừng sớm hơn, ở ranh giới một câu". (3) Ngoài prompt: xem lại heuristic `W_LOCK_SUGGEST` với "Cả hai" không trỏ phương án nào |
+
+### `lesson-convert`
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `lesson-convert` v4, 9 277 ký tự, phong cách mặc định "giữ sát tài liệu" |
+| Đầu vào | Đoạn "Ôn nhanh và tra từ" (vốn đã là Markdown) |
+| Kết quả | Một lô 3 339 ký tự, 2 `##`, giữ nguyên 2 bảng và dòng `<!-- pagebreak -->`; 0 lỗi, 0 cảnh báo. `summary` có dấu `"` giữa câu, parser đọc đúng |
+| Vấn đề | Không có. Đầu vào đã có cấu trúc nên việc chỉ là chép lại; chưa thử với PDF nhiều trang có đầu / chân trang |
+| Đề xuất | Không đổi mẫu. Lần sau thử với PDF giáo trình thật (đầu trang lặp, gạch nối cuối dòng, hình) |
+
+### `pdf-reading` và `pdf-exam` (AI tạo file PDF)
+
+| Mục | Nội dung |
+| --- | --- |
+| Mẫu | `pdf-document` v1: `kind: reading` 2 496 ký tự, `kind: exam` 7 885 ký tự |
+| Đầu vào | Đoạn "Ôn nhanh và tra từ" |
+| Kết quả | Claude có công cụ chạy code nên tạo được file (HTML rồi Chromium in ra PDF): A4, lề 2 cm, chữ 11,5 pt, số trang "Trang x/y", phông Arial (đủ dấu; không nằm trong danh sách gợi ý nhưng không trái luật). Reading: `on-nhanh-va-tra-tu.pdf` 3 trang, 66 KB, mục "1.", "2."; pdfjs đọc lại chữ đủ dấu, không có ô vuông. Exam: `de-trac-nghiem-on-nhanh-va-tra-tu.pdf` 3 trang (câu 1–8 / 9–18 / 19–20), file không có đáp án; SVAF 20 câu `single`, 4 phương án, `pages` 3, `page` của từng câu lấy bằng cách đọc lại file vừa tạo. Trình nhập đề nhận: 20 ok, 0 cảnh báo, `keyBlocker` = null với `pdfPages` 3 |
+| Vấn đề | Prompt `kind: exam` còn câu chung của dạng đọc: "MỘT file PDF (web nhập file này thành mục PDF để đọc)", trong khi đích là trình nhập đề PDF. "Cách viết: giữ sát tài liệu… không tóm tắt, không thêm ý" và "Lời giải viết theo 'Cách viết' ở trên" khó hiểu khi soạn đề mới. `page` của từng câu chỉ đúng nếu trợ lý mở lại file đã tạo; trợ lý bỏ bước này sẽ đoán. Trang cuối của bản đọc chỉ còn 3 dòng bảng (chỉ là thẩm mỹ) |
+| Đề xuất | (1) Dạng đề: đổi câu đầu ra thành "web dùng file này làm đề thi, kèm bảng đáp án bên dưới"; thay "Cách viết" bằng luật soạn câu (lấy ý từ tài liệu, phương án nhiễu hợp lý) và lời giải 1–3 câu. (2) Yêu cầu "mở lại file vừa tạo để ghi `page`", hoặc ngắt trang cố định (ví dụ 10 câu một trang) để `page` tính trước được. (3) Trợ lý không có công cụ tạo file phải trả "KHÔNG TẠO ĐƯỢC PDF": cần thử ở gói miễn phí của trợ lý khác |
+
+### Còn lại
+
+- P7-06: chạy cùng bộ prompt với 1–2 trợ lý khác (gói miễn phí và trả phí), nhất là `pdf-document` (có tạo được file không, mất dấu, số trang) và SVQF dài (câu trả lời bị cắt). Chủ dự án làm.
+- Các đề xuất trên mới ghi lại, chưa áp vào mẫu. Khi áp thì tăng `version` của mẫu tương ứng.
