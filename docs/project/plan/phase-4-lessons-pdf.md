@@ -45,7 +45,7 @@
 | --- | --- | --- | --- |
 | P4-20 | Mẫu `lesson-convert`, `lesson-solve-exam` | [08 §4.5–4.6](../baseline/08-ai-import-assistant.md#45-lesson-convert-chuyển-tài-liệu-thành-bài-học) | ☑ |
 | P4-21 | Wizard nhận SVLF | Bóc khối ```markdown; kiểm tra; liệt kê `asset:` còn thiếu kèm ô upload ngay trong wizard; xem trước bằng trình đọc; lưu vào mục bài học | ☑ |
-| P4-22 | Thử `lesson-solve-exam` với đề `nmthck1` | Ghi vào `ai-template-log.md` | ☐ |
+| P4-22 | Thử `lesson-solve-exam` với đề `nmthck1` | Ghi vào `ai-template-log.md` | ◐ 2026-12-22: bản chuyển làm bằng script theo luật định dạng của mẫu v4, áp vào `nmthck1` (luật định dạng dùng tốt, 0 lỗi / 0 cảnh báo; luật nhiệm vụ không hợp đề tự luận mở đã có lời giải, gợi ý cải tiến ở [log](ai-template-log.md#p4-22--lesson-solve-exam-v4-với-nmthck1-2026-12-22)). Chưa chạy với AI thật trên 3 PDF đề, gộp vào P7-06 |
 
 ### E. Test và chuyển dữ liệu
 
@@ -55,7 +55,7 @@
 | P4-31 | Vitest `svlf.ts`, thay `asset:` | | ☑ |
 | P4-32 | Test sanitize | Danh sách payload XSS (script, `onerror`, `javascript:` link, SVG có script) không chạy | ☑ |
 | P4-33 | Playwright | Mở bài học, mục lục nhảy đúng; mở PDF, sang trang; mở mục HTML. `tests/e2e/lessons.spec.ts`: admin soạn bài (2 mục `##` + 1 `###`, callout, công thức, code, chèn ảnh) → lưu → xuất bản; khách mở, mục lục nhảy đúng và heading không bị thanh dính che, copy code; mục PDF (tải lên, sang trang, `?page=` giữ qua tải lại); mục HTML trong khung cách ly; wizard nhập bài học SVLF vào bài mới. R2 giả bằng `route` (Supabase local không có khoá R2, e2e không ghi bucket thật); quyền đọc / ghi file vẫn hỏi Postgres thật | ☑ |
-| P4-34 | Chuyển trang cũ | Theo [legacy-migration](legacy-migration.md) bước 2–3 | ☐ |
+| P4-34 | Chuyển trang cũ | Theo [legacy-migration](legacy-migration.md) bước 2–3 | ☑ 2026-12-22: không gian `nmth-ck1` (nháp, `private`) có mục HTML bản gốc và 4 bài học SVLF nhóm "Giải đề mẫu" (`cach-doc-cong-thuc`, `de-1`, `de-2`, `de-3`) + 3 ảnh trang đề; so từng câu với bản gốc xong. Còn chờ chủ dự án: xem trong app, xử lý mục HTML bản gốc, xuất bản không gian |
 
 ## Definition of Done
 

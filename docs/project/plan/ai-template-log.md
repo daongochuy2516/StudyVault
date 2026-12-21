@@ -206,3 +206,68 @@ Chỉ đổi vì đặc tả chung đổi (dấu công thức, dấu `\` trong k
 
 - Skill v3: thêm `reference/svaf.md`, `reference/pdf.md` và file mẫu `pdf-exam-key` / `pdf-document`; `SKILL.md` thêm dòng chọn mẫu cho đề PDF. Snapshot `skill.test.ts` cập nhật.
 - `AGENT_PREAMBLE` v1 (`src/ai/onboarding.ts`): lời dặn chung ghép trước mọi prompt của trang `/admin/agent` và của wizard (`withPreamble`): đọc hết tài liệu, không đọc được thì nói rõ và dừng; không tìm trên mạng, không bịa; chỉ tạo file khi nhiệm vụ yêu cầu; trả đúng khối code, không lời dẫn; chia lô và chờ "tiếp"; thiếu thông tin thì hỏi lại một câu. Prompt đầy đủ mỗi mục tiêu ≤ 24 000 ký tự (test).
+
+## P4-22 · `lesson-solve-exam` v4 với `nmthck1` (2026-12-22)
+
+Đi cùng P4-34 bước 3 ([legacy-migration](legacy-migration.md)): chuyển trang `nmthck1/index.html` (2,99 MB, đã có lời giải) thành 4 bài học SVLF trong không gian `nmth-ck1`.
+
+### Thiết lập
+
+| Mục | Giá trị |
+| --- | --- |
+| Mẫu | `lesson-solve-exam` v4 (SVLF v2), tuỳ chọn: `detail: full`, `hideSolution: false`, `layout: flow`, `language: source`, `batchSize: 5`; prompt lấy đúng từ `render()` như wizard (9 351 ký tự), chưa đối chiếu bản ghi đè ở `/admin/prompts` |
+| Tài liệu | Nội dung trong `<template id="src">` của trang (3 đề × 5 câu tự luận, 7 lưu đồ dựng bằng HTML/CSS, 5 khối code, 25 bảng), 3 ảnh PNG chụp trang đề và 3 PDF đề gốc lấy ra từ base64 |
+| Cách làm | Chuyển bằng script + soát tay theo **luật định dạng đầu ra** của mẫu; nội dung và bố cục giữ theo bản gốc. Không dán prompt vào chat AI: mẫu viết cho đề **chưa có** lời giải (bước đánh số, LaTeX, ô "Đáp án cuối" ngắn), dùng nó để chuyển sẽ mất "Kiến thức cần biết", "Bài làm mẫu", "Dễ mất điểm" |
+| Chia bài | `cach-doc-cong-thuc` (phần mở đầu + "Ôn nhanh và tra từ"), `de-1`, `de-2`, `de-3`; mỗi bài đề: câu là `##`, 5 mục con ("Đề hỏi gì", "Kiến thức cần biết", "Giải từng ý", "Bài làm mẫu", "Dễ mất điểm") là `###` |
+| Kiểm | `parseSvlf` / `parseLessonInput` thật (cả bản bọc ````markdown + "HẾT" như AI trả); component `Markdown` thật (jsdom); Mermaid 13 với `mermaidConfig` + lọc DOMPurify như `sanitizeSvg`, Chromium 375px, hai theme; so chữ từng phần tử với `index.html` gốc |
+
+### Kết quả
+
+| Bài | Thân bài (ký tự) | Mục lục | Phút đọc | Mermaid | Code | Ảnh | Lỗi / cảnh báo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Cách đọc & công thức | 5 427 | 7 | 6 | 0 | 0 | 0 | 0 / 0 |
+| Đề 1 | 23 739 | 30 | 24 | 2 | 5 (`cpp` ×3, `json`, `sql`) | 1 | 0 / 0 |
+| Đề 2 | 22 079 | 30 | 23 | 3 | 0 | 1 | 0 / 0 |
+| Đề 3 | 22 449 | 30 | 23 | 2 | 0 | 1 | 0 / 0 |
+
+- Trung thành: bài 1 có 161/162 phần tử chữ của nguồn (thiếu h1 "Giải 3 đề thi mẫu Nhập môn tin học", chủ ý vì tiêu đề lấy từ front matter); Đề 2 320/320, Đề 3 315/315 phần tử nguyên văn, đúng thứ tự; Đề 1 so từng từ chỉ khác ở các chỗ đã ghi (tên heading câu, dòng "Đề bài.", dấu danh sách). Số liệu, phép tính giữ nguyên. 5 khối code giống nguồn từng byte. 3 ảnh trang đề giống từng byte ảnh nhúng.
+- 7 lưu đồ `.flow` đều là chuỗi bước thẳng nên vẽ lại Mermaid đủ ô, đúng thứ tự, không giữ ảnh lưu đồ nào. `<br/>` trong nhãn thành xuống dòng thật, không sinh `foreignObject`, rộng 168px ở 375px.
+
+### Luật của mẫu dùng tốt
+
+- Front matter đúng khoá, không `# `, không nhảy cấp heading, callout đúng cú pháp, nhãn Mermaid trong nháy kép, `flowchart TD`, không `---` kẻ ngang, tên asset ascii, không link ảnh ngoài.
+- Bọc ````markdown + dòng "HẾT": `parseLessonInput` nhận `fenced: true`, 0 lỗi, 0 cảnh báo ở cả 4 bài.
+- Quy tắc "không sửa dấu câu của đề" giữ đúng "(2 điểm,CLO 4)" (thiếu dấu cách) như PDF ở Câu 2 của cả ba đề.
+
+### Lệch mẫu hoặc phải sửa tay
+
+| Chỗ | Đã làm | Vì sao |
+| --- | --- | --- |
+| Mỗi đề một `##`, câu là `### Câu N.`, cả bộ đề một bài | Mỗi đề một bài, câu là `##`, mục con `###` | Kế hoạch 4 bài; bộ lời giải cần mục lục tới "Bài làm mẫu" từng câu |
+| `title` "Lời giải …", `summary` "bao nhiêu đề, bao nhiêu câu" | Tên bài theo kế hoạch; `summary` liệt kê 5 chủ đề | Bài mở đầu có 0 câu; tên bài đã cố định |
+| "**Lời giải.**", bước đánh số, ô "Đáp án cuối" | Giữ 5 mục của nguồn; "Bài làm mẫu" thành `> [!IMPORTANT]`; không thêm "Đáp án cuối" | Đề tự luận mở, "đáp án" là cả bài viết; không bịa thêm |
+| Công thức LaTeX | Giữ phép tính dạng chữ ("10 × 2 = 20 tuần") | Nguồn không có LaTeX |
+| Phần mở đầu và "Ôn nhanh và tra từ" | Bài riêng `cach-doc-cong-thuc` | Mẫu không có chỗ cho phần này |
+| Số điểm "(2 điểm, CLO n)" | Thêm từ lớp chữ PDF sau "**Đề bài.**" | Trang HTML lược đi, mẫu bắt chép |
+| Ô `.hit` của lưu đồ Đề 1 Câu 1 | `classDef hit stroke-width:4px` (bản đầu 2px, sửa ở lượt soát) | Mermaid 13 vẽ mọi viền 2px nên 2px không thấy khác; màu đỏ của nhãn nguồn không giữ được (không tô màu cứng để không phá theme tối) |
+| Dấu huyền trong đề Đề 1 Câu 1 ("Quên dấu `;`") | Escape `` \` `` thay vì code span | Giữ kiểu chữ thường như đề in |
+| Link nội bộ (bảng "Ba đề chung một khung", 4 link ở Đề 3) | Chữ trơn | Neo không đi qua bài khác; đổi thành link tương đối sau khi thử trình đọc |
+
+### Gợi ý cải tiến mẫu (chưa làm)
+
+- Tuỳ chọn kiểu đề (tính toán / tự luận mở). Tự luận mở: thay "Đáp án cuối" bằng "Bài làm mẫu" (đoạn nộp được) + "Dễ mất điểm".
+- Tài liệu chỉ một đề: cho câu là `##` để mục con vào mục lục.
+- Cho phép một mục mở đầu ("Cách làm bài", chia giờ) và một mục ôn tập cuối bài; nới luật `title` / `summary` cho bài mở đầu của nhóm.
+- Nói rõ trong đặc tả: `<br/>` được dùng để xuống dòng trong nhãn Mermaid; muốn làm nổi ô thì `stroke-width` phải lớn hơn 2px.
+- Một đề ở độ chi tiết này ~22k ký tự: AI tự giải cả 3 đề cần ít nhất 3 lô, mỗi lô một đề (`batchSize: 5` câu vừa đúng một đề).
+
+### Nhập lên prod
+
+- Không gian `nmth-ck1` (vẫn nháp, `private`): 4 mục `lesson` nhóm "Giải đề mẫu", `sort_order` 10–40 sau mục HTML bản gốc (0, không đụng tới), trạng thái xuất bản trong không gian nháp. Thân bài qua `save_lesson`, `source` = `{ via: 'legacy', template: 'lesson-solve-exam', templateVersion: 4 }` (không phải `ai-paste` nên không có lịch sử nhập / hoàn tác).
+- 3 asset PNG giữ nguyên byte (853 519 B, 1500×1941), mỗi ảnh thuộc bài đề của nó, file R2 dưới `studyvault/content/<space_id>/<item_id>/`, đăng ký bằng `register_asset` kèm `sha256`. Giao diện sẽ mã hoá lại sang WebP; ở đây giữ PNG cho đúng ảnh gốc.
+- Kiểm sau khi nhập: đọc lại 4 bài bằng `get_lesson` qua parser: 0 lỗi, 0 cảnh báo, thân bài / mục lục / phút đọc khớp bản cục bộ; 3 file R2 trả 200 đúng kích thước; chủ không gian đọc được cả 3 đường dẫn (`readable_content_objects`).
+
+### Chưa làm
+
+- Chưa chạy mẫu với AI thật trên 3 PDF đề gốc để đo chất lượng lời giải (prompt đã render sẵn). Câu tự luận mở không chấm tự động được; thước đo gợi ý: đủ 15 câu, đề chép khớp PDF, 0 `E_*`, phủ từ khoá theo bảng "Ôn nhanh", Đề 1 Câu 1 không khẳng định `try/catch` của C++ bắt được lỗi chia số nguyên cho 0. Gộp vào lần thử P7-06.
+- Chủ dự án: xem 4 bài trong app (ảnh trang đề nền trắng ở theme tối, bảng rộng ở 375px); quyết định mục HTML bản gốc (để nháp hay giữ làm bản in); 3 PDF đề gốc có thành mục `pdf` không; xuất bản không gian.
