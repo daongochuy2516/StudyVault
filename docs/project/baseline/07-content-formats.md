@@ -178,7 +178,7 @@ window.QUIZ_DATA = { banks: [ { id, name, desc, qs: [ { n, q, o: [..], a: 0, k?:
 ````markdown
 ---
 format: studyvault.lesson
-version: 1
+version: 2
 title: Giải đề thi mẫu số 1 · Nhập môn tin học
 summary: Lời giải chi tiết 5 câu, có lưu đồ và code C.
 tags: [đề thi mẫu, lưu đồ]
@@ -231,7 +231,7 @@ int sum(int n) {
 | Trường | Bắt buộc | Ghi chú |
 | --- | --- | --- |
 | `format` | ✅ | `studyvault.lesson` |
-| `version` | ✅ | `1` hoặc `2`. `2` bắt buộc khi thân bài có khối `:::quiz` ([§2.7](#27-câu-hỏi-nhúng-quiz-svlf-v2)) |
+| `version` | ✅ | `1` hoặc `2`. `2` bắt buộc khi thân bài có khối `:::quiz` ([§2.7](#27-câu-hỏi-nhúng-quiz-svlf-v2)). Mẫu prompt và Claude Skill ghi `2` (`SVLF_VERSION`; `serializeSvlf` cũng vậy, hiện chưa có nơi gọi ngoài test). Trình soạn bài học chỉ sửa thân bài, không ghi lại front matter; bài `1` cũ vẫn được nhận |
 | `title` | ✅ | Thành `items.title` |
 | `summary` | | Thành `items.summary` |
 | `tags` | | |
@@ -326,11 +326,13 @@ P6-16, [D-46](12-decisions.md). Khối đứng riêng (dòng mở thụt ≤ 3 d
 | `W_QUIZ_REFS` | Quá 50 tham chiếu trong một khối |
 | `W_QUIZ_JSON` | JSON inline hỏng (báo đúng dòng nếu trình duyệt cho biết vị trí) |
 | `W_QUIZ_QUESTION` | Câu inline sai schema SVQF (`params.field`, `params.code`; tối đa 5 lỗi mỗi câu, ở dòng của trường) |
+| `W_QUIZ_ESCAPE` | JSON đọc được nhưng có lệnh LaTeX viết một dấu `\` thành escape JSON hợp lệ: `\b` `\f` `\r` `\t` + chữ (`\frac`, `\times`, `\beta`, `\right`…) hoặc `\n` + tên lệnh LaTeX bắt đầu bằng n (`\neq`, `\nabla`…; `\n` + chữ khác coi là xuống dòng thật). Công thức hỏng lặng lẽ (form feed + "rac"), nên báo lần đầu trong khối, ở dòng đó, `params.seq` = lệnh như người soạn viết. Escape không hợp lệ (`\cdot`, `\sqrt`) đã là `W_QUIZ_JSON`. Chỉ trình soạn kiểm; trình đọc vẫn hiện câu |
+| `W_QUIZ_PREFIX` | Câu inline `single` / `multiple` có phương án còn tiền tố "A." / "B)" (cùng luật `W_PREFIX` của SVQF; trình đọc sẽ hiện chữ cái hai lần), ở dòng `"options"` |
 
 **Triển khai hai bước** (mọi bản web đang chạy phải hiện được trước khi Claude được dạy viết `:::quiz`):
 
-1. (Đã làm, P6-16 bước 1) Parser nhận cả v1 và v2; trình đọc và xem trước hiện câu hỏi nhúng. `SVLF_VERSION` (version mẫu prompt và trình soạn ghi ra) vẫn là `1`; `serializeSvlf` tự ghi `version: 2` khi thân bài có `:::quiz`.
-2. (Chờ bước 1 lên mọi nơi người học đọc, tức site Netlify prod) Tăng `SVLF_VERSION` lên 2, thêm tuỳ chọn "Câu hỏi kiểm tra cuối mỗi mục" (mặc định tắt) cho `lesson-convert`, sửa `SPEC_SVLF`, `instructions.ts`, Claude Skill, snapshot mẫu, ghi `ai-template-log`.
+1. (Đã làm, P6-16 bước 1) Parser nhận cả v1 và v2; trình đọc và xem trước hiện câu hỏi nhúng. Lúc đó `SVLF_VERSION` vẫn là `1`; `serializeSvlf` tự ghi `version: 2` khi thân bài có `:::quiz`.
+2. (Đã làm 2026-12-21, sau khi bước 1 lên site Netlify prod) `SVLF_VERSION` = 2 (mẫu prompt và Claude Skill luôn ghi `version: 2`; `serializeSvlf` cũng vậy nhưng chưa có nơi gọi). `SPEC_SVLF` có mục "Câu hỏi nhúng": chỉ dạy dạng **viết thẳng** (Claude không biết slug / số câu của quiz trên web; dạng tham chiếu chỉ khi người dùng đưa sẵn), **chỉ thêm khi nhiệm vụ hoặc người dùng yêu cầu**, khối sát lề trái ngoài danh sách / callout / code, JSON chuẩn với dấu `\` của LaTeX viết `\\` trong chuỗi (một dấu `\` như `"\frac"` là escape JSON, đọc sai hoặc hỏng). `lesson-convert` v3 có tuỳ chọn "Câu hỏi kiểm tra cuối mỗi mục" (`withQuiz`, mặc định tắt): 1–3 câu cuối mỗi mục `##`, sau callout ý cần nhớ, trước `### Tự kiểm tra`. `lesson-solve-exam` v3 chỉ đổi theo đặc tả (không tự thêm khối). Trình soạn thêm `W_QUIZ_ESCAPE` (dấu `\` LaTeX viết một lần mà JSON vẫn đọc được) và `W_QUIZ_PREFIX`. Hướng dẫn Claude Project v5, Claude Skill v2, nhật ký ở [ai-template-log](../plan/ai-template-log.md).
 
 **Bản web cũ** (trước bước 1) hiện khối `:::quiz` thành chữ thường: dòng tham chiếu hiện nguyên văn, khối inline hiện nguyên JSON, **kể cả đáp án** (chấp nhận theo D-07: đáp án vốn tải được). Không lỗi, không vỡ trang.
 

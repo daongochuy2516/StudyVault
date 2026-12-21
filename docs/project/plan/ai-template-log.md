@@ -148,3 +148,26 @@ Dữ liệu trên prod chưa có câu nào chứa `$` (kiểm 2026-12-21), nên 
 Từ cùng đợt (P6-08, D-37): admin có thể ghi đè thân mẫu ở `/admin/prompts`. Lần nhập dùng bản sửa ghi `source.override = true`; khi so chất lượng giữa các lần thử, tách riêng những lần có `override` vì prompt không còn đúng bản trong code (cột "Mẫu" ghi thêm "(đã sửa)").
 
 Chưa thử với Claude thật: cần một lần thử `quiz-generate` v4 chọn `short_text` (xem Claude có trả `answer` dạng mảng, đủ biến thể chính tả, không kèm `options` không).
+
+## Mẫu bài học v2 → v3: SVLF v2 và câu hỏi nhúng `:::quiz` (P6-16 bước 2, D-46, 2026-12-21)
+
+Bước 1 (parser nhận v1 + v2, trình đọc hiện `:::quiz`, migration `020_embeds`) đã lên site prod, nên bước 2 dạy Claude viết khối. Chưa thử với Claude thật.
+
+| Thay đổi | Chi tiết |
+| --- | --- |
+| `SVLF_VERSION` 1 → 2 | Khung mẫu trong `SPEC_SVLF`, ví dụ đầu ra của hai mẫu và `reference/svlf.md` của Claude Skill ghi `version: 2` (`serializeSvlf` cũng vậy, chưa có nơi gọi ngoài test). Parser vẫn nhận `version: 1` (bài cũ không phải sửa) |
+| `SPEC_SVLF` thêm mục "Câu hỏi nhúng" | Chỉ thêm khi nhiệm vụ hoặc người dùng yêu cầu. Ví dụ khối viết thẳng (`QUIZ_EMBED_EXAMPLE`); quy tắc: dòng `:::quiz` / `:::` sát lề trái, dòng trống trước sau, không trong danh sách / callout / bảng / code, chỉ JSON bên trong; trường `type`, `stem`, `options`, `answer`, `explanation`; luật đáp án như SVQF; dấu `\` của LaTeX viết `\\` trong chuỗi JSON; giới hạn độ dài từ `SVQF_LIMITS`; dạng tham chiếu `item` / `ref` chỉ khi người dùng đưa slug và số câu |
+| `lesson-convert` v3 | Tuỳ chọn mới `withQuiz` "Câu hỏi kiểm tra cuối mỗi mục" (mặc định **tắt**): 1–3 câu cuối mỗi `##`, chủ yếu `single` 3–4 phương án, đáp án không dồn một chữ cái, có `explanation`; sau callout ý cần nhớ, trước `### Tự kiểm tra`; mục chỉ vài dòng thì bỏ qua; tự kiểm lại JSON, dòng `:::`, `answer` trước khi trả lời. Tắt thì prompt ghi "không thêm khối `:::quiz`" |
+| `lesson-solve-exam` v3 | Chỉ đổi vì `SPEC_SVLF` đổi; không có tuỳ chọn câu hỏi nhúng (đặc tả nói chỉ thêm khi được yêu cầu) |
+| Hướng dẫn Claude Project v4 → v5, Claude Skill v1 → v2 | SVLF v2; dòng "làm bài học" (Project) và dòng `lesson-convert` (bảng chọn mẫu của `SKILL.md`) nói: người dùng muốn "có câu hỏi kiểm tra" thì thêm 1–3 câu `:::quiz` cuối mỗi mục. File `templates/lesson-convert.md` của Skill (prompt tuỳ chọn mặc định, dòng "không thêm khối") có thêm ghi chú đầu file: khi người dùng xin thì dòng "Câu hỏi nhúng" đổi thành đúng câu của `withQuiz` bật (`QUIZ_ON`: số câu, vị trí), để hai file không mâu thuẫn |
+
+Test: `lessonTemplates.test.ts` (ví dụ trong đặc tả qua parser không cảnh báo; viết một dấu `\` thì `W_QUIZ_JSON` (`\cdot`) hoặc `W_QUIZ_ESCAPE` (`\frac`); ghi `version: 1` thì `W_QUIZ_V1`; ví dụ `lesson-convert` chèn khối theo hướng dẫn vẫn sạch; `withQuiz` tắt / bật; `lesson-solve-exam` không tự thêm khối), snapshot hai mẫu + biến thể `lesson-convert` bật `withQuiz`, snapshot `SKILL.md`, `skill.test.ts` (file mẫu `lesson-convert` có ghi chú `QUIZ_ON`). `svlfQuiz.test.ts`: `W_QUIZ_ESCAPE` cho `\frac` `\times` `\text` `\theta` `\beta` `\right` `\rho` `\neq` `\nabla` `\ne`, không bắt `\\frac`, xuống dòng thật, tiếng Việt NFD; `W_QUIZ_PREFIX`.
+
+Bản ghi đè của admin (`/admin/prompts`, D-37) dựa trên `lesson-convert` v2 không có chỗ trống `{{quizText}}`: vẫn dùng được (chỗ trống mới là tuỳ chọn), trang hiện "mẫu trong code mới hơn"; muốn dùng `withQuiz` thì admin thêm `{{quizText}}` hoặc khôi phục bản mặc định. Đặc tả mới vẫn đến qua `{{SPEC_SVLF}}`.
+
+Điểm cần soi khi thử thật (`lesson-convert`, `withQuiz` bật, một chương có công thức):
+
+- Claude có viết `\\` cho LaTeX trong JSON không (lỗi dễ gặp nhất: `"\frac"` đọc thành ký tự điều khiển + "rac", JSON vẫn đọc được, trình soạn báo `W_QUIZ_ESCAPE`; `"\cdot"`, `"\sqrt"` làm hỏng JSON → `W_QUIZ_JSON`).
+- Khối có nằm sát lề, ngoài danh sách / callout, có dòng `:::` đóng không; có bọc ```` ```json ```` không (parser chấp nhận, nhưng đặc tả cấm cho gọn).
+- Phân bố đáp án, số câu mỗi mục, câu có bám tài liệu không; với `faithful`, phần thân có còn chép trung thành không (câu hỏi là phần thêm duy nhất).
+- Bài nhiều lô: khối `:::quiz` không bị cắt giữa lô (lô chỉ cắt ở heading nên không nên xảy ra).

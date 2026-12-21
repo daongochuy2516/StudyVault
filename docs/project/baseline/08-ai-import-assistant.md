@@ -41,7 +41,7 @@ export type PromptTemplate = {
   id: 'quiz-extract' | 'quiz-generate' | 'quiz-solve' | 'lesson-convert' | 'lesson-solve-exam';
   version: number;              // tăng khi sửa nội dung prompt
   output: 'svqf' | 'svlf';      // TemplateOutput: wizard biết mẫu sinh quiz hay bài học
-  outputVersion: 1;             // SVQF_VERSION hoặc SVLF_VERSION, theo output
+  outputVersion: 1 | 2;         // SVQF_VERSION (1) hoặc SVLF_VERSION (2), theo output
   title: string; description: string; attachHint: string;
   options: TemplateOption[];    // khai báo form ở bước 2
   body: string;                 // thân mẫu có chỗ trống {{tên}} (admin ghi đè được, P6-08)
@@ -184,13 +184,14 @@ NHIỆM VỤ: Chép từng câu sang SVQF và chọn đáp án đúng.
 
 ### 4.5 `lesson-convert`: chuyển tài liệu thành bài học
 
-Dùng khi: muốn biến slide / giáo trình / ghi chép thành một bài học dễ đọc trên điện thoại. Code: `src/ai/templates/lessonConvert.ts` (v2).
+Dùng khi: muốn biến slide / giáo trình / ghi chép thành một bài học dễ đọc trên điện thoại. Code: `src/ai/templates/lessonConvert.ts` (v3).
 
 | Tuỳ chọn | Mặc định | Lựa chọn |
 | --- | --- | --- |
 | `style` | `faithful` | `faithful` giữ sát tài liệu (chép trung thành, chỉ đổi cách trình bày) · `summary` tóm tắt ôn thi (cuối mỗi `##` có `> [!IMPORTANT]` ý cần nhớ) · `explain` giải thích kỹ (thêm ví dụ; kiến thức ngoài tài liệu đặt trong `> [!NOTE]` mở đầu "Ngoài tài liệu:") |
 | `length` | `auto` | `auto` · `short` · `long`. **Không áp dụng với `faithful`** (prompt ghi "như tài liệu gốc"), vì chép trung thành thì không rút gọn hay thêm ý |
 | `withSelfCheck` | `false` | Cuối mỗi `##` thêm `### Tự kiểm tra` 2–4 câu, đáp án trong `<details>`; là phần cuối cùng của mục, sau callout ý cần nhớ của `summary` |
+| `withQuiz` | `false` | "Câu hỏi kiểm tra cuối mỗi mục" (v3, P6-16): cuối mỗi `##` thêm 1–3 câu hỏi nhúng `:::quiz` viết thẳng ([07 §2.7](07-content-formats.md#27-câu-hỏi-nhúng-quiz-svlf-v2)), chủ yếu `single` 3–4 phương án, có `explanation`; đặt sau callout ý cần nhớ, trước `### Tự kiểm tra`; mục chỉ vài dòng thì bỏ qua. Người học chọn đáp án ngay trong bài, web chấm trên máy, không ghi lượt làm |
 | `language` | `source` | `source` giữ ngôn ngữ tài liệu · `vi` · `en` (dịch sát nghĩa, giữ code / công thức / tên riêng). Với `faithful`, prompt nói rõ dịch sát nghĩa từng câu thay cho "giữ câu chữ" (vẫn giữ thứ tự, cấu trúc, đủ nội dung). SVLF không có trường ngôn ngữ nên đây chỉ là câu lệnh |
 | `batchSize` | 5 | 1–30 mục `##` mỗi lô |
 
@@ -207,6 +208,7 @@ NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ
 - Ngôn ngữ: {{languageText}}
 - Cấu trúc: mỗi chương / mục lớn là một "## ", mục nhỏ là "### ". …
 - Tự kiểm tra: {{selfCheckText}}
+- Câu hỏi nhúng: {{quizText}}
 - "title" … "summary" … "tags" …
 
 {{SPEC_SVLF}}   ← batchRule: cắt lô ở đầu một mục "## " (mục quá dài thì ở đầu một "### ")
@@ -216,7 +218,7 @@ Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nà
 
 ### 4.6 `lesson-solve-exam`: giải đề thi tự luận (kiểu `nmthck1`)
 
-Dùng khi: có đề tự luận (một hoặc nhiều đề) chưa có lời giải. Đề trắc nghiệm thuần thì dùng `quiz-solve`. Code: `src/ai/templates/lessonSolveExam.ts` (v2).
+Dùng khi: có đề tự luận (một hoặc nhiều đề) chưa có lời giải. Đề trắc nghiệm thuần thì dùng `quiz-solve`. Code: `src/ai/templates/lessonSolveExam.ts` (v3; v3 chỉ đổi theo `SPEC_SVLF`, không tự thêm `:::quiz`).
 
 | Tuỳ chọn | Mặc định | Lựa chọn |
 | --- | --- | --- |
@@ -258,15 +260,17 @@ Cấu trúc bắt buộc:
 
 ### 4.6a Phần đặc tả dùng chung cho bài học (`SPEC_SVLF`)
 
-Trong `src/ai/templates/specs.ts`, chèn vào cuối cả hai mẫu bài học và vào file hướng dẫn Claude Project. Một chỗ trống `{{batchRule}}` (mỗi mẫu cắt lô một kiểu). Nội dung bám parser `src/formats/svlf.ts` ([07 §2](07-content-formats.md#2-svlf-v1-bài-học)):
+Trong `src/ai/templates/specs.ts`, chèn vào cuối cả hai mẫu bài học và vào file hướng dẫn Claude Project. Một chỗ trống `{{batchRule}}` (mỗi mẫu cắt lô một kiểu). Nội dung bám parser `src/formats/svlf.ts` ([07 §2](07-content-formats.md#2-svlf-v1--v2-bài-học)):
 
 - Đầu ra là **một** khối mở bằng ````` ````markdown ````` (bốn dấu `` ` ``) để khối ```` ``` ```` bên trong không làm đứt; kèm khung mẫu front matter + `##` / `###` (test xác nhận khung qua parser không lỗi, không cảnh báo).
 - Front matter: chỉ sáu khoá `format`, `version`, `title`, `summary`, `tags`, `layout`; một cấp, sát lề, không khoá con; giá trị có `#` hoặc bắt đầu bằng `[ { " ' | >` thì đặt trong nháy kép; `tags` dạng `[a, b]`; giới hạn lấy từ `SVLF_LIMITS` ([07 §2.5](07-content-formats.md#25-front-matter-tập-con-yaml)).
 - Thân bài: không `# `, heading đầu là `##`, không nhảy cấp (`W_H1`, `W_HEADING_SKIP`); không dùng dòng `---` / `===` làm đường kẻ (thành heading setext); dấu `$` không phải công thức (giá tiền, biến shell) viết `\$` vì trình đọc (`remark-math`) coi một `$` trơn là mở công thức, trong code thì giữ nguyên; code fence luôn có tên ngôn ngữ, không có thì `text` (`W_CODE_LANG`); Mermaid `flowchart TD`, nhãn có ký tự đặc biệt đặt trong nháy kép; callout `NOTE` `TIP` `IMPORTANT` `WARNING` `CAUTION`; `<details>` có dòng trống quanh nội dung; chỉ HTML trong `SVLF_ALLOWED_HTML` (`W_HTML`); `<!-- pagebreak -->`.
+- Phiên bản: `SVLF_VERSION` = 2 từ P6-16 bước 2 (khung mẫu và mọi ví dụ ghi `version: 2`); parser vẫn nhận bài `version: 1`.
+- Câu hỏi nhúng `:::quiz` ([07 §2.7](07-content-formats.md#27-câu-hỏi-nhúng-quiz-svlf-v2)): **chỉ thêm khi nhiệm vụ của mẫu hoặc người dùng yêu cầu** (mẫu `lesson-convert` với `withQuiz`; hướng dẫn Project / Skill khi người dùng nói "có câu hỏi kiểm tra"). Đặc tả có ví dụ khối viết thẳng (`QUIZ_EMBED_EXAMPLE`, test chạy parser trên nó) và quy tắc: dòng `:::quiz` / `:::` sát lề trái, có dòng trống trước sau, không nằm trong danh sách / callout / bảng / code, chỉ có JSON bên trong (không bọc ```` ```json ````); trường `type` `stem` `options` `answer` `explanation` (không `lockOptions` vì câu nhúng không trộn phương án); luật đáp án như SVQF; JSON chuẩn, dấu `\` của LaTeX viết `\\` trong chuỗi (một dấu như `"\frac"` thành ký tự điều khiển, JSON vẫn đọc được: trình soạn báo `W_QUIZ_ESCAPE`; `"\cdot"` làm JSON hỏng: `W_QUIZ_JSON`); giới hạn độ dài lấy từ `SVQF_LIMITS`. Dạng tham chiếu `:::quiz item="…" ref="p1/12"` chỉ khi người dùng đưa sẵn slug quiz và số câu (Claude không biết dữ liệu trên web).
 - Ảnh: không bịa URL; hình không vẽ lại được thì `![Hình N: mô tả](asset:hinh-N.png)`, tên chữ thường `[a-z0-9._-]` (`W_ASSET_NAME`), N liên tục qua các lô. Sau khối liệt kê "Ảnh cần tải lên:" `- <tên>: <hình nào, trang mấy>` để người soạn biết ảnh nào ứng với tên nào.
 - Chia lô: mỗi lô là một khối đầy đủ, front matter chép y nguyên lô 1, thân bài nối tiếp; dòng trạng thái `Còn tiếp — trả lời 'tiếp' để lấy lô sau` / `HẾT` như mẫu quiz ([07 §2.6](07-content-formats.md#26-bóc-từ-câu-trả-lời-của-claude-và-chia-lô)).
 
-Test (`src/ai/templates/lessonTemplates.test.ts`): snapshot prompt mặc định và một biến thể của mỗi mẫu; mọi tổ hợp tuỳ chọn không còn `{{…}}`; `example` của mỗi mẫu qua `parseLessonInput` không lỗi, không cảnh báo, danh sách ảnh khớp `asset:`; chia ví dụ `lesson-solve-exam` thành hai lô theo quy tắc rồi nối lại ra đúng bài gốc.
+Test (`src/ai/templates/lessonTemplates.test.ts`): snapshot prompt mặc định và một biến thể của mỗi mẫu (biến thể `lesson-convert` bật `withQuiz`); ví dụ `:::quiz` của đặc tả (inline + tham chiếu) qua parser không cảnh báo, viết một dấu `\` thì `W_QUIZ_JSON` (`\cdot`) hoặc `W_QUIZ_ESCAPE` (`\frac`), ghi `version: 1` thì `W_QUIZ_V1`; ví dụ `lesson-convert` chèn khối cuối mỗi mục `##` theo đúng hướng dẫn vẫn không cảnh báo; mọi tổ hợp tuỳ chọn không còn `{{…}}`; `example` của mỗi mẫu qua `parseLessonInput` không lỗi, không cảnh báo, danh sách ảnh khớp `asset:`; chia ví dụ `lesson-solve-exam` thành hai lô theo quy tắc rồi nối lại ra đúng bài gốc.
 
 ### 4.7 Prompt sửa lỗi (tự sinh)
 
@@ -288,7 +292,7 @@ Khi dán kết quả sửa vào, web **thay** các câu trùng (`key` của ph�
 
 ## 5. Claude Project instructions (F-69)
 
-Nút "Tải hướng dẫn cho Claude Project" sinh file `studyvault-claude-instructions.md` (`src/ai/instructions.ts`, hướng dẫn v4; mẫu quiz v3 thêm quy tắc `\$`) gồm: vai trò, toàn bộ `SPEC_SVQF` + `SPEC_SVLF`, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5, "giải đề tự luận" → 4.6). Admin tạo một Project trên claude.ai, dán file vào phần instructions. Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn, không phải copy prompt mỗi lần.
+Nút "Tải hướng dẫn cho Claude Project" sinh file `studyvault-claude-instructions.md` (`src/ai/instructions.ts`, hướng dẫn v5; mẫu quiz v3 thêm quy tắc `\$`; v5: SVLF v2, dòng "làm bài học" của bảng lệnh nói khi nào thêm câu hỏi nhúng `:::quiz`) gồm: vai trò, toàn bộ `SPEC_SVQF` + `SPEC_SVLF`, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5, "giải đề tự luận" → 4.6). Admin tạo một Project trên claude.ai, dán file vào phần instructions. Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn, không phải copy prompt mỗi lần.
 
 ### 5.1 Claude Skill (P6-25)
 
@@ -297,7 +301,8 @@ Nút "Tải Claude Skill (.zip)" (bước 3 của wizard, cạnh nút tải hư�
 ```text
 studyvault-import/
   SKILL.md                    front matter name + description, bảng "khi nào dùng mẫu nào", quy trình
-  templates/<id>.md           prompt của từng mẫu, điền tuỳ chọn mặc định (ghi chú nếu là bản admin sửa)
+  templates/<id>.md           prompt của từng mẫu, điền tuỳ chọn mặc định (ghi chú nếu là bản admin sửa;
+                              lesson-convert ghi chú cách bật câu hỏi nhúng khi người dùng xin)
   reference/svqf.md           đặc tả SVQF (như file hướng dẫn Project)
   reference/svlf.md           đặc tả SVLF
   examples/<id>.json | .md    ví dụ đầu ra của từng mẫu
@@ -305,7 +310,7 @@ studyvault-import/
 
 - `name: studyvault-import` (≤ 64 ký tự, `[a-z0-9-]`, không chứa "claude" / "anthropic"); `description` ≤ 1024 ký tự, không có thẻ XML, ghi bằng chuỗi JSON trong YAML (có dấu `:`). Test kiểm các ràng buộc này, parse lại mọi ví dụ và giải nén lại zip.
 - Cài: claude.ai → Settings → Capabilities → bật Skills → "Upload skill" → chọn file zip. Admin sửa mẫu (hoặc web cập nhật mẫu) thì tải lại và tải lên thay bản cũ.
-- Khác Claude Project: skill dùng được trong mọi cuộc trò chuyện. `SKILL_VERSION` tăng khi đổi bố cục gói.
+- Khác Claude Project: skill dùng được trong mọi cuộc trò chuyện. `SKILL_VERSION` tăng khi đổi bố cục gói hoặc nội dung `SKILL.md` ngoài phần lấy từ mẫu / đặc tả (v2: SVLF v2, dòng `lesson-convert` của bảng chọn mẫu nhắc "có câu hỏi kiểm tra"). Prompt trong `templates/lesson-convert.md` điền tuỳ chọn mặc định nên ghi "không thêm khối `:::quiz`"; đầu file có ghi chú (`TEMPLATE_NOTES` trong `skill.ts`): người dùng xin "có câu hỏi kiểm tra" thì dòng "Câu hỏi nhúng" đổi thành câu của `withQuiz` bật (`QUIZ_ON`), để `SKILL.md` và file mẫu không mâu thuẫn.
 
 ## 6. Kiểm tra và an toàn
 

@@ -28,7 +28,7 @@ Mỗi tính năng có mã `F-xx` và phase dự kiến. Phase lấy theo [roadma
 | F-14 | CRUD mục, 5 loại: `quiz`, `lesson`, `pdf`, `html`, `link` | M | 1–4 |
 | F-15 | Sắp xếp mục kéo thả; nhãn nhóm mục (`group_label`) | M | 1 |
 | F-16 | Mục ở trạng thái nháp trong không gian đã xuất bản | M | 1 |
-| F-17 | Nhân bản không gian / mục | C | 6 |
+| F-17 | Nhân bản không gian / mục (nhân bản cả không gian và chép mục sang không gian khác: chỉ chủ không gian hoặc admin; người cùng sửa nhân bản mục trong cùng không gian, D-44) | C | 6 |
 | F-18 | Xoá mềm (thùng rác 30 ngày) cho không gian và mục | S | 6 |
 | F-19 | Mức `restricted`: chỉ tài khoản được mời vào không gian (thêm theo email ở tab Thành viên hoặc mã mời gắn không gian); vai trò `editor` tạo không gian và cùng sửa không gian được mời (D-36) | S | 6 |
 
@@ -146,3 +146,25 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-124 | Bộ lọc của trang nằm trên URL (copy link ra đúng trạng thái) | S | 2 |
 | F-125 | PWA cài lên màn hình chính; offline cho nội dung đã mở | C | 6 |
 | F-126 | Thẻ OG (tiêu đề, ảnh) cho link không gian công khai khi chia sẻ Zalo/Messenger | S | 6 |
+
+## 11. Trạng thái tính năng Phase 6 (đóng Phase 6, 2026-12-21)
+
+☑ = đã chạy trên prod; ◐ = code xong và có test, chờ triển khai hoặc việc của chủ dự án (chi tiết ở [phase-6-polish](../plan/phase-6-polish.md)).
+
+| Mã | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| F-06 | ◐ | Sau cờ `VITE_EMAIL_AUTH_ENABLED`; chờ SMTP và các bước ở [10 §4b](10-security-and-privacy.md#4b-review-bảo-mật-đóng-phase-6-2026-12-21) |
+| F-17 | ◐ | Có trên prod từ batch C; siết quyền (chỉ chủ / admin nhân bản ra ngoài không gian) ở migration 022, chờ chạy prod |
+| F-18 | ☑ | Khoá xoá thẳng `spaces` / `items` và chặn xoá file của dòng trong thùng rác ở 022, chờ chạy prod |
+| F-19 | ☑ | |
+| F-44 | ☑ | |
+| F-47 | ☑ | |
+| F-70 | ☑ | |
+| F-86, F-87, F-88 | ☑ | Giới hạn tổng ghi chú / nét vẽ mỗi người ở 022, chờ chạy prod |
+| F-89 | ☑ | |
+| F-103 | ☑ | |
+| F-104 | ◐ | Migration 021 + job dọn muối ở 022 chờ chạy prod; `backup.sh` bản mới chờ chép lên VPS |
+| F-113 | ☑ | Giữ nhật ký lâu dài (job xoá 017b không được duyệt) |
+| F-114 | ◐ | Migration 021 chờ chạy prod |
+| F-125 | ☑ | Dọn bản lưu offline / phiên quiz dở của người trước trên máy dùng chung: frontend bản kế tiếp |
+| F-126 | ☑ | |

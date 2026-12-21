@@ -80,7 +80,7 @@ $$;
 Từ migration 011 (Phase 6, D-36) có hai bậc quyền sửa:
 
 - `can_edit_space(id)` = `is_admin()` hoặc (`is_editor()` và (là `owner_id` hoặc có `space_members.role = 'editor'`)). Sửa nội dung: mục, quiz, bài học, ảnh, file, thông tin chung của không gian.
-- `can_manage_space(id)` = `is_admin()` hoặc (`is_editor()` và là `owner_id`). Thêm quyền đổi mức truy cập (`visibility`, `listed`, `status`, `members_skip_password`, `grant_ttl`), đặt mật khẩu, xuất bản, xoá hẳn, quản lý thành viên, tạo mã mời gắn không gian.
+- `can_manage_space(id)` = `is_admin()` hoặc (`is_editor()` và là `owner_id`). Thêm quyền đổi mức truy cập (`visibility`, `listed`, `status`, `members_skip_password`, `grant_ttl`), đặt mật khẩu, xuất bản, chuyển không gian vào thùng rác / xoá hẳn không gian, quản lý thành viên, nhân bản cả không gian hoặc chép mục sang không gian khác (022), tạo mã mời gắn không gian.
 
 `is_editor()` đọc vai trò mỗi lần gọi, nên hạ vai trò hoặc khoá tài khoản là mất quyền ngay, kể cả khi JWT còn hạn.
 
@@ -158,7 +158,8 @@ Khách gõ mật khẩu ở trang khoá
 | Sửa / xoá không gian, đặt mật khẩu | ❌ | ❌ | ❌ | 🗂 | ✅ |
 | Sửa thông tin chung của không gian (P6) | ❌ | ❌ | ❌ | 🗂 (chủ hoặc cùng sửa) | ✅ |
 | Đổi `deleted_at` trực tiếp (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`; chỉ qua RPC thùng rác của 015, quyền do RPC đó quyết) | ✅ |
-| Đổi mức truy cập, `listed`, đặt mật khẩu, xuất bản, xoá hẳn (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
+| Đổi mức truy cập, `listed`, đặt mật khẩu, xuất bản, xoá hẳn không gian (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
+| Nhân bản cả không gian, chép mục sang không gian khác (P6, 022) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
 | Đổi `owner_id`, `sort_order`, thứ tự không gian (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`) | ✅ |
 | Thêm / đổi vai trò / gỡ thành viên không gian (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
 | Tạo mã mời gắn không gian (P6) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -184,7 +185,8 @@ File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự á
 
 - Quyền vẫn quyết ở Postgres: Edge Function `files` gọi các hàm trên bằng JWT của người dùng (không dùng `service_role` để kiểm quyền), được `true` mới ký URL presigned bằng khoá R2 (biến môi trường của function, không bao giờ tới trình duyệt).
 - Đọc file riêng tư: `files` action `sign-download` nhận tối đa 200 đường dẫn, trả URL hạn 1 giờ. Đẩy file: `sign-upload` trả URL PUT hạn 10 phút, đã khoá `Content-Type` và kiểm kích thước. Xoá: `delete`.
-- Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` / `duplicate_space` cần quyền **sửa** nguồn (không chỉ xem), tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
+- Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` trong cùng không gian cần quyền **sửa** nguồn (không chỉ xem); `duplicate_space` và `duplicate_item` sang không gian khác cần quyền **quản lý** nguồn (`can_manage_space`, migration `022_lockdown`): bản sao thuộc người gọi, nên người cùng sửa nhân bản được thì tự đổi được mức truy cập / xuất bản nội dung nháp của người khác. RPC tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
+- Xoá file (`files` action `delete`, `can_delete_content_object`): như ghi, cộng thêm file của mục đã xoá hẳn (dọn file mồ côi). File của không gian hoặc mục **đang trong thùng rác** chỉ admin xoá được (022): xoá file là ghi nội dung (luật R3 ở §9), khôi phục xong thì dòng còn mà file mất.
 - URL đi qua Worker `studyvault-files` (`https://stvfiles.daongochuy.qzz.io`): `/o/<khoá>?X-Amz-*` chuyển nguyên request đã ký sang R2 và thêm CORS cho tên miền frontend và Deploy Preview; Worker từ chối khoá ngoài `studyvault/content|public`, khoá có `..` hoặc mã hoá lạ, request không có chữ ký. `/public/<đường dẫn>` cho ảnh công khai: Worker tự ký, cache ở edge, `Cache-Control: immutable` (tên file luôn có uuid nên không cần xoá cache).
 - Hàm đường dẫn (`valid_file_path`, `path_uuid`) chỉ nhận uuid chuẩn chữ thường; đường dẫn sai dạng trả `false`, không ném lỗi.
 - Ảnh bìa nằm ở vùng công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
@@ -244,8 +246,10 @@ Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `S
 | Mục, quiz, bài học, ảnh, file, thông tin chung | ✅ | ✅ | ✅ |
 | Đổi `deleted_at` trực tiếp bằng UPDATE | ❌ (chỉ qua RPC thùng rác, migration 015) | ❌ | ✅ |
 | Mức truy cập, `listed`, `status`, `members_skip_password`, `grant_ttl` | ✅ | ❌ (`forbidden_field`) | ✅ |
-| `set_space_password`, `publish_space`, xoá hẳn | ✅ | ❌ (`forbidden`) | ✅ |
-| `add_space_member`, `set_space_member_role`, `remove_space_member` | ✅ | ❌ | ✅ |
+| `set_space_password`, `publish_space`, `trash_space` / `purge_space` (xoá hẳn không gian) | ✅ | ❌ (`forbidden`) | ✅ |
+| `duplicate_space`, `duplicate_item` sang không gian khác (022) | ✅ | ❌ (`forbidden`); `duplicate_item` trong cùng không gian thì được | ✅ |
+| `trash_item` / `restore_item` / `purge_item` (xoá hẳn mục) | ✅ | ✅ (như sửa nội dung, §9) | ✅ |
+| `add_space_member`, `set_space_member_role`, `remove_space_member` | ✅ (không gian trong thùng rác → `in_trash`, 022) | ❌ | ✅ |
 | Xem danh sách thành viên (`list_space_members`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (có đủ) |
 | `owner_id`, `sort_order`, `reorder_spaces` | ❌ | ❌ | ✅ |
 
@@ -256,7 +260,7 @@ Editor chỉ cùng sửa được khi tài khoản **vẫn** là editor: hạ v�
 Áp dụng khi người gọi đi qua API (`is_api_caller()`) và không phải admin:
 
 - **INSERT**: `id := gen_random_uuid()` (không tạo lại được không gian trùng id một không gian đã xoá hẳn để mở file R2 còn sót dưới tiền tố `<space_id>/`), `owner_id := auth.uid()`, `sort_order := 0`, `deleted_at`, `published_at` := null, `password_version := 0`, bất kể client gửi gì. `INSERT … RETURNING` đọc được dòng vừa tạo nhờ nhánh `owner_id = auth.uid()` của `spaces_select`.
-- **UPDATE**: đổi `id`, `owner_id`, `sort_order` → `forbidden_field` (42501). Đổi `deleted_at` chỉ được khi cờ phiên `studyvault.trash_rpc = 'on'` (RPC thùng rác đặt). `published_at` giữ nguyên giá trị cũ. Đổi cột truy cập mà không có `can_manage_space` → `forbidden_field`.
+- **UPDATE**: đổi `id`, `owner_id`, `sort_order` → `forbidden_field` (42501). (`items` tương tự ở `check_item_row` từ 022: đổi `items.id` qua API → `forbidden_field` với mọi vai trò; người không phải admin không đặt được `created_by` là người khác, khi INSERT luôn là chính mình.) Đổi `deleted_at` chỉ được khi cờ phiên `studyvault.trash_rpc = 'on'` (RPC thùng rác đặt). `published_at` giữ nguyên giá trị cũ. Đổi cột truy cập mà không có `can_manage_space` → `forbidden_field`.
 
 ### 8.3 Mức `restricted` và thành viên
 
@@ -299,4 +303,7 @@ Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 
 - Slug của dòng trong thùng rác vẫn được giữ: tạo không gian / mục trùng slug → `slug_taken` (detail `in_trash`). Khôi phục khi slug đã bị dùng thì truyền `new_slug`.
 - R2: `can_write_content_object` cần không gian và mục còn sống (không ký URL upload vào thùng rác). `can_write_public_media` (ảnh bìa) cần `can_edit_space` và **không có** dòng không gian đang trong thùng rác, nên admin vẫn xoá được ảnh bìa của không gian đã xoá hẳn khi dọn hàng đợi.
 - Dọn file: trang `/admin/trash` của admin gọi `claim_storage_gc` → Edge Function `files` action `delete` theo vùng → `ack_storage_gc` các đường dẫn đã xoá. Hàng đã nhận mà không ack thì sau 15 phút nhận lại được (`attempts` + 1), tối đa 10 lần (`storage_gc_max_attempts()`), sau đó thành dòng chết nằm lại bảng. Edge Function từ chối cả lô (403) hay báo xoá thiếu (`deleted` < số đường dẫn) thì client thử từng đường dẫn, chỉ ack đường dẫn đã xoá.
-- INSERT `items` của người không phải admin luôn được `id` do server sinh (như `spaces` ở 011): không tạo lại được mục trùng id mục đã xoá hẳn, nên đường dẫn R2 trong hàng đợi luôn còn xoá được.
+- INSERT `items` của người không phải admin luôn được `id` do server sinh (như `spaces` ở 011), và từ 022 không ai đổi được `items.id` qua API: không tạo lại / đổi sang được id của mục đã xoá hẳn, nên đường dẫn R2 trong hàng đợi luôn còn xoá được.
+- Xoá file R2 của không gian / mục đang trong thùng rác: chỉ admin (`can_delete_content_object`, 022). Người sửa được vẫn xoá được file của mục còn sống và file mồ côi của mục đã xoá hẳn.
+- Người cùng sửa được `purge_item` (D-42, chủ dự án duyệt): xoá hẳn mục không đợi 30 ngày. Rủi ro đã biết: người cùng sửa vốn sửa / xoá được nội dung mục còn sống mà không có bản khôi phục, nên chặn riêng `purge_item` không thêm được bao nhiêu bảo vệ; đổi thành `can_manage_space` nếu chủ dự án muốn chặt hơn.
+- Không client nào `DELETE` thẳng bảng `spaces` / `items` (migration `022_lockdown`: thu quyền, bỏ policy DELETE), kể cả admin và kể cả dòng đã ở thùng rác: xoá hẳn chỉ qua `purge_space` / `purge_item` / `purge_expired_trash`, để file R2 luôn vào `storage_gc_queue`.

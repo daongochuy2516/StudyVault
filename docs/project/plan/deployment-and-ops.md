@@ -65,7 +65,7 @@ Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env
 
 - Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **tắt** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=true`, D-21); mật khẩu ≥ 8; Captcha Turnstile bật khi frontend đã gửi token (Phase 1).
 - SMTP: để giá trị giả ở MVP. Khi cần xác nhận email / tự đặt lại mật khẩu thì điền `SMTP_*` thật rồi mới bật.
-- `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**`, `https://studyvault-441.netlify.app/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault-441.netlify.app/**`).
+- `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**` và `https://studyvault-441.netlify.app/**`. **Không** thêm mẫu Deploy Preview (`deploy-preview-*`): repo frontend công khai, nếu site nối Git và build PR từ fork thì GoTrue sẽ chuyển token của link mời / đặt lại mật khẩu tới trang của người ngoài (chiếm tài khoản, kể cả admin). Bản `.env` trên VPS trước đây có mẫu này: gỡ trước khi bật SMTP (D-48). Nối Netlify với GitHub thì tắt build PR từ fork hoặc bắt duyệt.
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
 - File: Cloudflare R2 dưới tiền tố `studyvault/` (D-28, [04 §5](../baseline/04-access-control.md#5-file-cloudflare-r2-d-28)). Không tạo bucket Supabase Storage. Khoá R2 nằm trong `.env` trên VPS (`STUDYVAULT_R2_*`) và trong secret của Worker `studyvault-files`; cách cài ở `supabase/README.md` §4.
 
@@ -134,6 +134,23 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 **Thử khôi phục** ít nhất một lần trước MVP release: dựng Supabase trống (máy khác hoặc thư mục khác trên VPS) theo `supabase/README.md`, rồi `pg_restore` + giải nén Storage (checklist [10 §5](../baseline/10-security-and-privacy.md#5-checklist-trước-khi-lên-production)).
 
 ## 6. Theo dõi
+
+**Trang `/admin/status` (P6-23, D-47, chỉ admin)** gom các kiểm tra hằng ngày vào một chỗ, nút "Làm mới" chạy lại tất cả:
+
+| Phần | Nguồn | Cảnh báo khi |
+| --- | --- | --- |
+| Máy chủ: giờ server, bản Postgres, bản web (commit + giờ build) | `admin_status()`; module ảo `virtual:sv-migrations` (vite.config.ts) | Đồng hồ server lệch máy người xem > 120 giây |
+| Sao lưu và VPS: lần sao lưu gần nhất, kích thước file, ổ đĩa, container | `ops_status` key `backup`, do `supabase/selfhost/backup.sh` ghi sau mỗi lần sao lưu xong (bằng `supabase_admin` trong container DB) | Không có báo cáo; báo cáo cũ hơn 26 giờ; ổ đĩa ≥ 85%; có container unhealthy / khởi động lại / đã dừng |
+| Dịch vụ: R2 (`files` action `health`: ListObjectsV2 tối đa 1 key dưới `studyvault/`), `admin-users` action `health` (Auth admin API, cờ SMTP), Worker sandbox | Edge Function (chỉ admin); sandbox chỉ là liên kết mở tay vì CSP `connect-src` không có origin sandbox | Lỗi / không trả lời |
+| Migration: đã chạy vs bản web cần | `app_migrations` vs danh sách tên file đi kèm bản build (build không có repo backend, như Netlify hiện tại, thì không có danh sách) | Bản web cần file server chưa chạy |
+| Cơ sở dữ liệu: dung lượng, 15 bảng lớn nhất, số dòng | `admin_status()` | — |
+| Lịch chạy định kỳ: lần chạy gần nhất, số lần lỗi 7 ngày | `cron.job` + `cron.job_run_details` | Lần gần nhất lỗi / có lỗi trong 7 ngày |
+| File và hàng đợi dọn R2 | `item_files` / `assets` (tổng byte), `storage_gc_queue` | Có file xoá thử ≥ `storage_gc_max_attempts()` lần vẫn lỗi |
+| Thống kê lượt xem: lượt xem hôm nay, có nhận IP không | `ops_status` key `views.ip` / `views.no_ip` (record_view ghi tối đa 5 phút một lần) | Lượt xem gần nhất không có header IP (proxy không chuyển `cf-connecting-ip` / `x-forwarded-for` tới PostgREST): khi đó chỉ đếm lượt xem |
+
+Cập nhật `backup.sh` trên VPS (cùng đợt chạy `021_ops_stats` + `022_lockdown` ở prod): chép `supabase/selfhost/backup.sh` lên `~/workspace/studyvault/backup.sh`, chạy tay một lần (`sudo PROJECT_DIR=… ./backup.sh`) rồi mở `/admin/status` kiểm phần Sao lưu. Bảng chưa có thì bước ghi báo cáo chỉ in cảnh báo, lần sao lưu vẫn xong.
+
+Thống kê lượt xem không có cron bắt buộc để chạy: `record_view` tự tạo muối của ngày. Nhưng cam kết riêng tư (10-security-and-privacy.md §4) cần job dọn `studyvault-prune-views` (đề xuất 021b, chủ dự án duyệt; nằm trong `022_lockdown`: xoá muối khi hết ngày, mã băm > 2 ngày, số liệu > 400 ngày), nên chạy 021 và 022 cùng đợt. `backup.sh` bỏ dữ liệu `view_salts` / `view_seen` / `view_ip_day` khỏi bản sao lưu (`--exclude-table-data`).
 
 - VPS: `df -h` (ổ đĩa), `docker compose ps` (dịch vụ healthy), `sh run.sh logs <dịch vụ>`; Studio cho số người dùng Auth, dung lượng bảng.
 - Netlify: log build, băng thông.

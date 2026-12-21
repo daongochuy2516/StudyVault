@@ -137,9 +137,14 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 
 ## 6. Chữ và ngôn ngữ
 
-- MVP chỉ tiếng Việt, nhưng mọi chuỗi qua `t()` ngay từ đầu. Từ điển `vi` là nguồn của `TranslationKey`. Thêm `en` ở Phase 6 không phải sửa component.
+- Mọi chuỗi qua `t()`. Từ điển `vi` (`src/i18n/vi/<part>.ts`, đăng ký ở `vi/parts.ts`) là nguồn của `TranslationKey`.
+- Hai ngôn ngữ: tiếng Việt (mặc định, nạp sẵn) và tiếng Anh (Phase 6, [D-49](12-decisions.md)). Từ điển `en` cùng cấu trúc part (`src/i18n/en/`), kiểu `Record<TranslationKey, string>` nên thêm khoá `vi` mà quên `en` là `tsc` hỏng; tải lười thành chunk riêng. Hướng dẫn dịch + bảng thuật ngữ: `src/i18n/en/TRANSLATING.md`.
+- Chọn ngôn ngữ: nút "Tiếng Việt / English" ở chân trang (cả khách) và mục đổi ngôn ngữ trong menu tài khoản; lựa chọn lưu ở `localStorage['sv.lang']`, lần đầu vào gợi ý theo ngôn ngữ trình duyệt. `<html lang>` đổi theo. Đổi ngôn ngữ dựng lại giao diện tại chỗ (URL, đăng nhập giữ nguyên); trang có thay đổi chưa lưu thì hỏi trước.
+- Số nhiều tiếng Anh viết trong chuỗi: `{count|# question|# questions}`. Ngày giờ, số qua `lib/format.ts` theo ngôn ngữ đang hiển thị (`vi-VN` / `en-GB`). Không gọi `t()` ở cấp module (chuỗi sẽ không đổi theo ngôn ngữ).
+- Không dịch: nội dung người dùng, mẫu prompt AI và tên mẫu, định dạng SVQF / SVLF, từ khoá gõ cho Claude ("tiếp", "trích quiz"), ảnh chụp trong /help. Trang /help có đủ hai ngôn ngữ (các mục là chuỗi `t()`).
+- Chuỗi tiếng Anh thường dài hơn: kiểm ở 375px cả hai theme sau khi thêm chuỗi (nút, tab, nhãn huy hiệu không được tràn hay bị cắt).
 - Font: system stack (`"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`) như `nmthck1`, hiển thị tiếng Việt tốt, không tải font ngoài. KaTeX dùng font riêng của nó (tải lười).
-- Văn phong: ngắn, thân thiện, xưng "bạn". Nút là động từ ("Bắt đầu", "Lưu", "Mở khoá").
+- Văn phong: ngắn, thân thiện, xưng "bạn". Nút là động từ ("Bắt đầu", "Lưu", "Mở khoá"). Tiếng Anh: sentence case, gọi người dùng là "you".
 
 ## 7. Trợ năng
 
