@@ -184,6 +184,7 @@ File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự á
 
 - Quyền vẫn quyết ở Postgres: Edge Function `files` gọi các hàm trên bằng JWT của người dùng (không dùng `service_role` để kiểm quyền), được `true` mới ký URL presigned bằng khoá R2 (biến môi trường của function, không bao giờ tới trình duyệt).
 - Đọc file riêng tư: `files` action `sign-download` nhận tối đa 200 đường dẫn, trả URL hạn 1 giờ. Đẩy file: `sign-upload` trả URL PUT hạn 10 phút, đã khoá `Content-Type` và kiểm kích thước. Xoá: `delete`.
+- Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` / `duplicate_space` cần quyền **sửa** nguồn (không chỉ xem), tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
 - URL đi qua Worker `studyvault-files` (`https://stvfiles.daongochuy.qzz.io`): `/o/<khoá>?X-Amz-*` chuyển nguyên request đã ký sang R2 và thêm CORS cho tên miền frontend và Deploy Preview; Worker từ chối khoá ngoài `studyvault/content|public`, khoá có `..` hoặc mã hoá lạ, request không có chữ ký. `/public/<đường dẫn>` cho ảnh công khai: Worker tự ký, cache ở edge, `Cache-Control: immutable` (tên file luôn có uuid nên không cần xoá cache).
 - Hàm đường dẫn (`valid_file_path`, `path_uuid`) chỉ nhận uuid chuẩn chữ thường; đường dẫn sai dạng trả `false`, không ném lỗi.
 - Ảnh bìa nằm ở vùng công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
@@ -229,6 +230,7 @@ Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `S
 3. **Hàm `security definer` không được nhận id rồi trả dữ liệu mà không kiểm tra quyền.** Mọi RPC đọc nội dung phải tự gọi `can_view_*`.
 4. **View** vượt RLS theo mặc định. View nào cũng phải `with (security_invoker = true)`.
 5. **Đáp án không bí mật** (D-07). Đừng tốn công giấu cột `answer` khi luyện tập vẫn cần nó ở client. Nếu sau này cần thi thật thì làm chế độ riêng: chấm điểm bằng RPC, không gửi đáp án (xem backlog).
+   - Câu hỏi nhúng trong bài (P6-16, 020, D-46): `get_embedded_questions` trả cả đáp án, nhưng chỉ khi xem được bài học **và** quiz chứa câu (`can_view_item` cả hai, cùng không gian, quiz không trong thùng rác). Nhúng không mở rộng quyền xem quiz. Đáp án ẩn tới khi trả lời chỉ là giao diện.
 6. **Ẩn danh không phải thành viên.** Mọi chỗ cần "đã đăng nhập" phải dùng `is_account()`, đừng dùng `auth.uid() is not null`.
 6b. **Đăng ký đang bật ở Supabase Auth** (mục 6.1). Đừng tắt "Allow new users to sign up" vì sẽ hỏng luôn đăng nhập ẩn danh. Đừng đọc vai trò từ `user_metadata`.
 7. Test RLS bằng **pgTAP** cho toàn bộ ma trận ở mục 4 (xem [testing-strategy](../plan/testing-strategy.md)). Đây là điều kiện để đóng Phase 1.

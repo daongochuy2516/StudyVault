@@ -241,7 +241,7 @@ Ghi bằng RPC `set_item_file` (009, sau khi PUT lên R2; trả `previous_path` 
 
 Đọc: `can_view_item(item_id)`, hoặc `can_view_space(space_id)` khi `item_id` null. Ghi bằng RPC `register_asset`, `rename_asset` (chỉ đổi được tên), `delete_assets` (trả đường dẫn R2 để xoá file). Xoá mục / không gian xoá luôn dòng; file trên R2 client dọn bằng `files` action `delete`.
 
-Bài học chỉ nên gọi ảnh dùng chung hoặc ảnh của chính bài (D-35): giao diện dùng lại ảnh trùng `sha256` và tính "ảnh còn thiếu" trong tập đó. Gắn file / đăng ký asset mà mất phản hồi (lỗi mạng) thì client đọc lại dòng theo `storage_path` trước khi xoá file vừa upload: giao dịch có thể đã commit, `can_delete_content_object` không kiểm dòng còn trỏ tới file.
+Nhân bản (P6-05, 018, D-44) tạo dòng mới với đường dẫn R2 mới (`{space mới}/{item mới}/{uuid mới}-{tên}`), không bao giờ trỏ chung file với dòng nguồn: client chép file sau đó bằng Edge Function `files` action `copy` theo `file_copies` mà RPC trả về. Bài học chỉ nên gọi ảnh dùng chung hoặc ảnh của chính bài (D-35): giao diện dùng lại ảnh trùng `sha256` và tính "ảnh còn thiếu" trong tập đó. Gắn file / đăng ký asset mà mất phản hồi (lỗi mạng) thì client đọc lại dòng theo `storage_path` trước khi xoá file vừa upload: giao dịch có thể đã commit, `can_delete_content_object` không kiểm dòng còn trỏ tới file.
 
 ### `storage_gc_queue` (Phase 6, 015, D-42)
 
@@ -345,7 +345,44 @@ Không thêm migration, dùng bảng `annotations` của 014. Client tự sinh `
 
 ### `audit_logs`
 
-Như `action_logs` của shiftboard: chỉ trigger ghi, không có policy ghi cho client. `actor_id`, `action`, `entity`, `entity_id`, `space_id`, `diff jsonb`, `created_at`.
+Như `action_logs` của shiftboard: chỉ trigger ghi, không có policy ghi cho client (migration 017, D-43).
+
+| Cột | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `id` | `bigint` identity, khoá chính | |
+| `created_at` | `timestamptz` | `now()` (giờ bắt đầu transaction; cùng transaction thì `id` xếp thứ tự) |
+| `actor_id` | `uuid` | Không khoá ngoại (giữ khi tài khoản bị xoá); `null` = hệ thống (cron, SQL). Edge Function `admin-users` (`service_role`) ghi admin đang thao tác qua header `x-sv-actor` (xem dưới) |
+| `actor_name` | `text` ≤ 80 | Tên hiển thị chụp lúc ghi |
+| `actor_role` | `text` | `system` · `visitor` · `anonymous` · `member` · `editor` · `admin` (`current_role_name()` lúc ghi; `admin` khi lấy từ header `x-sv-actor`) |
+| `action` | `text` | `insert` · `update` · `delete` · `trash` · `restore` · `publish` · `unpublish` · `password_change` · `bulk_insert` · `bulk_update` · `bulk_delete` · `undo` |
+| `entity` | `text` | Tên bảng (`spaces`, `items`, `questions`…) |
+| `entity_id` | `text` | `id` / `item_id` của dòng; `space_members`: `user_id`; `invite_codes`: `code`; `prompt_overrides`: `template_id`; `site_settings`: `null`; tóm tắt câu lệnh: id quiz |
+| `entity_label` | `text` ≤ 200 | Tiêu đề / tên dễ đọc chụp lúc ghi (bảng con của mục lấy tiêu đề mục) |
+| `space_id`, `item_id` | `uuid` | Không khoá ngoại. `invite_codes` để `space_id` null (chỉ admin đọc) |
+| `diff` | `jsonb` ≤ 16 KB | Xem dưới |
+
+Chỉ mục `(created_at desc, id desc)`, `(space_id, created_at desc)`, `(actor_id, created_at desc)`. RLS: SELECT cho `authenticated` khi `is_admin()` hoặc (`space_id` không null và `can_edit_space(space_id)`); không ai INSERT / UPDATE / DELETE (thu hồi cả của `service_role`).
+
+**`diff`**: update = `{old: {cột: giá trị}, new: {…}}` chỉ cột đã đổi; insert = `{new}`, delete = `{old}` (bỏ cột null, bỏ `created_at`). Cột nhiễu (tham số trigger, `updated_at` luôn là nhiễu) không vào diff; lệnh chỉ đổi cột nhiễu không ghi. Chữ lớn (`body_md`, `stem_md`, `explanation_md`, `description_md`, `note_md`, `body`) → `{len, md5}`. Không bao giờ có `password_hash`. Quá 16 KB → `{truncated: true, bytes, keys}`. Đặc biệt: `password_change` = `{}` (đặt / đổi) hoặc `{cleared: true}` (gỡ); `undo` = `{kind, mode, stats, run_at}`; `bulk_*` = `{n, sample_numbers | sample_keys (≤ 20), fields (bulk_update)}`.
+
+| Bảng | Sự kiện ghi | Cột nhiễu |
+| --- | --- | --- |
+| `spaces` | thêm / sửa / xoá | `sort_order`, `password_version` |
+| `items` | thêm / sửa / xoá | `sort_order` |
+| `links`, `item_files`, `assets`, `space_members` | thêm / sửa / xoá | — |
+| `quizzes` | sửa | `question_count` |
+| `lessons` | sửa | `toc`, `reading_minutes` |
+| `invite_codes` | thêm / sửa / xoá | `used_count` |
+| `site_settings` | sửa | — |
+| `prompt_overrides` | thêm / sửa / xoá | `updated_by` |
+| `import_runs` | `undone_at` null → có giá trị (`undo`) | — |
+| `space_secrets` | mọi thay đổi → `password_change` | (không ghi giá trị) |
+| `profiles` | sửa khi đổi `role` / `disabled` / `display_name` (`WHEN`); xoá (cả khi cascade từ `auth.users`) | `last_seen_at`, `email` |
+| `questions`, `quiz_sections` | trigger câu lệnh: một dòng mỗi (câu lệnh, quiz) | `sort_order` |
+
+Xoá do cascade (dòng cha đã mất trong cùng câu lệnh) không ghi; khoá ngoại "on delete set null" khi xoá tài khoản (chỉ các cột `created_by` / `deleted_by` / `updated_by` / `undone_by` / `actor_id` thành null) cũng không ghi, `spaces.owner_id` thành null thì vẫn ghi. Dòng bỏ qua được quyết định trước khối `exception` (không mở subtransaction). Lỗi trong trigger chỉ thành `warning`.
+
+**Người làm** (`audit_actor()`): `auth.uid()` nếu có. Không có mà claim `role` của JWT là `service_role` (Edge Function `admin-users`, sau khi đã kiểm `is_admin()` bằng JWT của người gọi) thì lấy header `x-sv-actor`, chỉ khi đó là admin đang hoạt động; client thường không có claim `service_role` nên header họ gửi bị bỏ qua. Còn lại `system`. Xoá tài khoản đi thẳng GoTrue (không có header): sau khi xoá xong Edge Function gọi `audit_attribute_account_delete(p_actor, p_user)` (chỉ `service_role`), gắn admin vào các dòng `system` cùng giao dịch (cùng `created_at`) với dòng xoá hồ sơ trong 10 phút gần nhất và có nhắc tới người bị xoá. Dọn: `prune_audit_logs()` xoá dòng cũ hơn `audit_retention()` (180 ngày); job pg_cron chờ duyệt ở `supabase/proposals/017b_prune_audit.sql`.
 
 ## 7b. Lịch sử nhập, mẫu prompt (Phase 6, 012)
 
@@ -431,6 +468,10 @@ Bản admin sửa của mẫu prompt (P6-08, 08 §3.1). `template_id` text PK (`
 | `list_trash()` (P6-04, 015) | admin / editor | `{ spaces: [{ id, slug, title, visibility, status, deleted_at, deleted_by, deleted_by_name, purge_at, item_count }], items: [{ id, slug, title, type, status, space_id, space_slug, space_title, deleted_at, deleted_by, deleted_by_name, purge_at, question_count }] }` |
 | `claim_storage_gc(p_limit = 100)` / `ack_storage_gc(p_ids)` (P6-04, 015) | admin | Nhận tối đa 1..500 dòng (`for update skip locked`, `attempts` + 1, bỏ dòng có `attempts` ≥ 10) trả `(id, area, path)`; ack xoá dòng, trả số dòng đã xoá |
 | `purge_expired_trash()` (P6-04, 015) | không cấp cho client | Xoá hẳn mọi dòng quá 30 ngày (job pg_cron, chờ chủ dự án); trả `{ spaces, items }` |
+| `duplicate_item(p_item_id, p_target_space_id, p_slug, p_title)` (P6-05, 018) | `can_edit_space` nguồn + `can_write_space` đích | Chép một mục (cùng hoặc khác không gian; `p_target_space_id` null = cùng không gian) trong một transaction: mục nháp, đứng cuối (`max(sort_order) + 10`), `created_by` = người gọi; link; quiz (cập nhật dòng `quizzes` trigger tạo: `settings`, `language`, `source` + `duplicatedFrom`), phần (khớp theo `key`), câu (id mới, cùng số, bỏ `flags`); bài học (thân bài, `layout`, `tags`, `toc`, `reading_minutes`, `source` + `duplicatedFrom`); `item_files` và asset riêng của mục với đường dẫn R2 mới. Asset riêng trùng tên trong đích (luôn vậy khi cùng không gian) được đặt tên mới `<tên>-2.<đuôi>`… và `asset:` trong thân bài đổi theo. Sang không gian khác: chép asset `_shared` mà thân bài học gọi tới; đích đã có tên đó ở `_shared` cùng `sha256` thì dùng lại, còn lại (khác `sha256`, thiếu `sha256` ở một trong hai bên, hoặc là ảnh riêng của mục khác) → `asset_name_conflict` (detail = các tên). Không chép tiến độ, lượt làm, `question_stats`, ghi chú, `import_runs`. `p_slug` / `p_title` null = `<slug>-ban-sao` / `<tiêu đề> (bản sao)`. Lỗi: `not_found`, `forbidden`, `in_trash` (nguồn hoặc đích), `slug_invalid`, `slug_taken` (detail `in_trash` khi slug bị mục trong thùng rác giữ), `invalid_input` (detail `title`). Trả `{ item_id, space_id, slug, file_copies: [{ from, to, area }] }` |
+| `duplicate_space(p_space_id, p_slug, p_title)` (P6-05, 018) | `can_edit_space` nguồn + `can_create_space()` | Chép cả không gian: `private`, `draft`, không mật khẩu (`password_version` 0, không dòng `space_secrets`), không `space_members` / `space_grants`, chủ = người gọi; giữ mô tả, màu, biểu tượng, `listed`, `grant_ttl`; ảnh bìa dưới `covers/<id nguồn>/` chép sang `covers/<id mới>/` (cặp vùng `public`); mọi asset `_shared`; mọi mục còn sống (giữ trạng thái và `sort_order`, an toàn vì không gian là nháp) qua cùng lõi `duplicate_item_core`. ≤ 500 mục và ≤ 2000 cặp file, quá → `too_large` (detail `items=… files=…`). Lỗi khác như `duplicate_item`. Trả `{ space_id, slug, item_count, file_copies }` |
+| `search_content(p_q, p_space_id = null, p_types = null, p_limit = 20, p_offset = 0)` (P6-10, 019) | mọi người (kết quả theo quyền xem) | Tìm toàn site (05 §9b, D-45): `p_types` ⊂ `space` / `lesson` / `quiz` / `question` / `pdf` / `html` / `link` (null = tất cả); trả `{ hits: [{ kind, space_id, space_slug, space_title, item_id, item_slug, item_title, item_type, question_id, number, section_key, heading, heading_n, excerpt, rank }], total_estimate }`. Chỉ nội dung đã xuất bản, không trong thùng rác (kể cả admin); không gian không liệt kê chỉ với người sửa được / thành viên / có quyền mở khoá còn hạn; không bao giờ đọc `answer` / `explanation_md`. Lỗi `invalid_input` (detail `q` 2..200 ký tự sau chuẩn hoá / `limit` 1..50 / `offset` 0..500 / `types`). Index GIN theo biểu thức trên `spaces`, `items`, `questions` (không có cột tsvector ở các bảng này); thân bài học ở bảng phụ `lesson_search` (`item_id` PK → `lessons` cascade, `body_text` = thân bài đã bỏ khối `:::quiz` / thụt lề dòng trong fence, `tsv` + GIN; trigger `lessons_search_sync` giữ đồng bộ; RLS bật, không policy, không cấp cho `anon` / `authenticated`); `search_normalize(text)` và `question_options_text(jsonb)` cấp cho `anon` / `authenticated` / `service_role` vì nằm trong biểu thức index |
+| `get_embedded_questions(p_lesson_item_id, p_refs)` (P6-16, 020) | `can_view_item` bài học, rồi `can_view_item` từng quiz | Câu hỏi nhúng `:::quiz item=… ref=…` (07 §2.7, D-46). `p_refs` là mảng ≤ 50 phần tử `{ item, section, number }`; quiz tìm theo (không gian của bài học, `lower(slug)`), chỉ cùng không gian, phải xem được và `deleted_at is null` (quiz trong thùng rác thiếu với cả người sửa). Trả mảng theo đúng thứ tự `p_refs`: `{ ref, id, type, stem_md, options, lock_options, answer, explanation_md, section_title, number }` hoặc `{ ref, missing: true }`; không có `flags`. Có đáp án như `get_quiz` (D-07), không có RPC chấm. Bài không xem được / không có → `not_found`; `p_refs` sai → `invalid_input` (detail `refs` / `too_many_refs` / `ref`) |
 
 ## 9. Quy ước migration
 

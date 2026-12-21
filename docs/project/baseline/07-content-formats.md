@@ -171,7 +171,7 @@ window.QUIZ_DATA = { banks: [ { id, name, desc, qs: [ { n, q, o: [..], a: 0, k?:
 
 `src/formats/legacyQuizData.ts` nhận cả nội dung file `.js` (bỏ tiền tố `window.QUIZ_DATA=` và dấu `;` cuối) lẫn JSON thuần.
 
-## 2. SVLF v1 (bài học)
+## 2. SVLF v1 / v2 (bài học)
 
 ### 2.1 Ví dụ
 
@@ -231,7 +231,7 @@ int sum(int n) {
 | Trường | Bắt buộc | Ghi chú |
 | --- | --- | --- |
 | `format` | ✅ | `studyvault.lesson` |
-| `version` | ✅ | `1` |
+| `version` | ✅ | `1` hoặc `2`. `2` bắt buộc khi thân bài có khối `:::quiz` ([§2.7](#27-câu-hỏi-nhúng-quiz-svlf-v2)) |
 | `title` | ✅ | Thành `items.title` |
 | `summary` | | Thành `items.summary` |
 | `tags` | | |
@@ -249,6 +249,7 @@ int sum(int n) {
 | `<details><summary>` | Khối gập (thẻ được phép trong sanitize) |
 | `![alt](asset:ten.png)` | Ảnh trong Storage, đổi sang signed URL |
 | `<!-- pagebreak -->` | Ngắt trang ở chế độ `paged` / khi in |
+| `:::quiz …` (v2) | Câu hỏi nhúng chấm ngay trong bài ([§2.7](#27-câu-hỏi-nhúng-quiz-svlf-v2)) |
 | HTML khác | **Bị lọc bỏ** (rehype-sanitize), trừ `details`, `summary`, `kbd`, `sub`, `sup`, `mark`, `br` |
 
 Heading cấp 2 (`##`) là mục chính của mục lục; cấp 3 là mục con. Không dùng `#` trong thân bài (tiêu đề lấy từ front matter).
@@ -256,7 +257,7 @@ Heading cấp 2 (`##`) là mục chính của mục lục; cấp 3 là mục con
 ### 2.4 Kiểm tra
 
 - Lỗi: thiếu front matter / `format` / `title`; YAML hỏng.
-- Cảnh báo: có `# ` trong thân bài; `asset:` chưa upload (`W_MISSING_ASSET`, liệt kê để upload ngay trong wizard); khối Mermaid không dựng được (thử dựng trong lúc xem trước); code fence không có tên ngôn ngữ; HTML sẽ bị lọc.
+- Cảnh báo: có `# ` trong thân bài; `asset:` chưa upload (`W_MISSING_ASSET`, liệt kê để upload ngay trong wizard); khối Mermaid không dựng được (thử dựng trong lúc xem trước); code fence không có tên ngôn ngữ; HTML sẽ bị lọc; khối `:::quiz` hỏng (`W_QUIZ_*`, [§2.7](#27-câu-hỏi-nhúng-quiz-svlf-v2)).
 
 ### 2.5 Front matter: tập con YAML
 
@@ -289,6 +290,49 @@ Heading cấp 2 (`##`) là mục chính của mục lục; cấp 3 là mục con
 - Chỉ cắt lô ở ranh giới heading: `lesson-convert` cắt ở đầu một mục `##` (mục quá dài thì ở đầu một `###`); `lesson-solve-exam` cắt ở đầu một câu `###`. Lô bắt đầu giữa một mục `##` không lặp lại heading `##` đó, nên khi kiểm riêng lô đó có thể có `W_HEADING_SKIP`.
 - Sau khối: danh sách "Ảnh cần tải lên:" (mỗi dòng `- <tên>: <hình nào, trang mấy>`) nếu lô có `asset:`, rồi dòng trạng thái `Còn tiếp — trả lời 'tiếp' để lấy lô sau` hoặc `HẾT` ở lô cuối.
 - Wizard (P4-21) lấy front matter của lô 1, nối thân bài các lô theo thứ tự (cách một dòng trống) rồi kiểm tra trên bài đã nối; front matter các lô sau khác lô 1 thì cảnh báo.
+
+### 2.7 Câu hỏi nhúng `:::quiz` (SVLF v2)
+
+P6-16, [D-46](12-decisions.md). Khối đứng riêng (dòng mở thụt ≤ 3 dấu cách, có thể nằm trong trích dẫn / callout `> `), ngoài code fence (kể cả fence nằm trong trích dẫn / callout). Hai dạng:
+
+```markdown
+:::quiz item="trac-nghiem" ref="p1/12, p1/13"
+
+:::quiz
+{
+  "stem": "Phương thức tồn tại của vật chất là gì?",
+  "options": ["Không gian", "Vận động", "Thời gian"],
+  "answer": "B",
+  "explanation": "Vận động là phương thức tồn tại của vật chất."
+}
+:::
+```
+
+- **Tham chiếu** (một dòng; dòng `:::` ngay sau nếu có thì thuộc khối): `item` = slug của một quiz **trong cùng không gian** với bài học, `ref` = danh sách `<khoá phần>/<số câu>` cách nhau bằng dấu phẩy (hoặc chấm phẩy), tối đa 50 câu một khối, trùng thì bỏ. Thuộc tính viết `"…"`, `'…'` hoặc không nháy; thuộc tính khác `item` / `ref` là lỗi.
+- **Viết thẳng (inline)**: dòng `:::quiz` trơn, rồi **một** câu hỏi SVQF dạng JSON object (các trường của §1.4: `type`, `stem`, `options`, `answer`, `explanation`, `lockOptions`; `n`, `tags`, `difficulty`, `source`, `confidence`, `note` được nhận nhưng không dùng), rồi dòng `:::`. JSON chuẩn (không dấu phẩy thừa, không chú thích); khối ```` ```json ```` bọc ngoài được bỏ. Kiểm bằng chính `svqfQuestionSchema` (cùng mã lỗi `E_*` như nhập quiz).
+- Trình đọc: tham chiếu tải bằng RPC `get_embedded_questions` (020_embeds): quiz phải xem được (quiz nháp ẩn với người học dù bài đã xuất bản) và không nằm trong thùng rác (kể cả với người soạn). Câu không tìm thấy bị ẩn với người học, người soạn thấy khung báo lỗi. Chấm ngay trên máy (như luyện tập), đáp án / giải thích hiện sau khi trả lời, "Làm lại" để thử lại. Phương án giữ thứ tự gốc (không trộn). **Không ghi lượt làm**, không tính vào tiến độ / ôn tập.
+- Đáp án luôn nằm trong dữ liệu tải về (như `get_quiz`, D-07): ẩn tới khi trả lời chỉ là việc của giao diện. Không có RPC chấm phía server.
+- Xem trước trong trình soạn / wizard: câu inline hiện và thử được; câu tham chiếu hiện khung giữ chỗ (chưa tải quiz).
+- Khối inline **chưa đóng**: trước dòng `:::` gặp một dòng `:::quiz` khác, một heading, một code fence (ngoài fence bọc JSON), hay chữ sau khi JSON đã đóng ngoặc, hoặc hết trích dẫn / hết bài. Khi đó khối lỗi chiếm dòng mở **cùng phần JSON ngay sau** (tới ngoặc `}` cân bằng, tới fence đóng nếu có fence bọc, hoặc tới dòng trống nếu ngoặc không cân) để người học không thấy JSON / đáp án dưới dạng chữ; phần sau đó hiện bình thường.
+- Khối `:::quiz` không chứa heading và không tính vào mục lục; các dòng của nó không ghép với dòng kế bên thành heading setext.
+- Chỉ có trong thân bài học. Ở chỗ khác dùng Markdown (mô tả không gian, ghi chú link, đề quiz) khối hiện thành chữ thường.
+
+**Cảnh báo** (không chặn lưu; khối hỏng trong trình đọc: người soạn thấy khung lỗi, người học không thấy gì):
+
+| Mã | Khi nào |
+| --- | --- |
+| `W_QUIZ_V1` | Tài liệu `version: 1` có khối `:::quiz` (trình đọc mới vẫn hiện câu hỏi) |
+| `W_QUIZ_SYNTAX` | Thuộc tính lạ / sai cú pháp, thiếu `ref`, `item` không phải slug, `ref` sai dạng, khối inline không có dòng `:::` đóng, khối rỗng, JSON dài quá 60.000 ký tự (`params.reason`; `params.detail` = đoạn sai đúng như người soạn viết, vd. `p1/x`, tên thuộc tính lạ) |
+| `W_QUIZ_REFS` | Quá 50 tham chiếu trong một khối |
+| `W_QUIZ_JSON` | JSON inline hỏng (báo đúng dòng nếu trình duyệt cho biết vị trí) |
+| `W_QUIZ_QUESTION` | Câu inline sai schema SVQF (`params.field`, `params.code`; tối đa 5 lỗi mỗi câu, ở dòng của trường) |
+
+**Triển khai hai bước** (mọi bản web đang chạy phải hiện được trước khi Claude được dạy viết `:::quiz`):
+
+1. (Đã làm, P6-16 bước 1) Parser nhận cả v1 và v2; trình đọc và xem trước hiện câu hỏi nhúng. `SVLF_VERSION` (version mẫu prompt và trình soạn ghi ra) vẫn là `1`; `serializeSvlf` tự ghi `version: 2` khi thân bài có `:::quiz`.
+2. (Chờ bước 1 lên mọi nơi người học đọc, tức site Netlify prod) Tăng `SVLF_VERSION` lên 2, thêm tuỳ chọn "Câu hỏi kiểm tra cuối mỗi mục" (mặc định tắt) cho `lesson-convert`, sửa `SPEC_SVLF`, `instructions.ts`, Claude Skill, snapshot mẫu, ghi `ai-template-log`.
+
+**Bản web cũ** (trước bước 1) hiện khối `:::quiz` thành chữ thường: dòng tham chiếu hiện nguyên văn, khối inline hiện nguyên JSON, **kể cả đáp án** (chấp nhận theo D-07: đáp án vốn tải được). Không lỗi, không vỡ trang.
 
 ## 3. Phiên bản định dạng
 

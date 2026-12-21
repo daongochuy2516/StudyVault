@@ -36,6 +36,8 @@
 | `/admin/settings` | Cài đặt site | Admin | |
 | `/admin/prompts` | Mẫu prompt: sửa thân mẫu, xem trước, so với bản trong code, đặt lại mặc định (P6-08, 08 §3.1) | Admin | `?t=<id>&view=edit\|preview\|diff` |
 | `/admin/trash` | Thùng rác (P6-04, D-42): mục / không gian đã xoá, ai xoá, còn bao nhiêu ngày; khôi phục (đổi slug nếu đã bị chiếm), xoá hẳn (gõ slug để xác nhận); admin mở trang là dọn file R2 trong hàng đợi | Editor, admin | `?view=items\|spaces`; xoá mục ở tab Mục hiện thanh "Hoàn tác" 10 giây (trên thanh điều hướng dưới ở màn hẹp), xoá không gian ở tab Nguy hiểm hỏi lại một lần rồi trỏ sang thùng rác |
+| `/admin/audit` | Nhật ký thao tác (P6-03, D-43): ai làm gì, lúc nào, với không gian / mục nào; mở từng dòng xem diff (trước / sau, chữ dài chỉ hiện độ dài + mã băm, mật khẩu chỉ là sự kiện, hàng loạt hiện số dòng + số câu mẫu); bấm tên người làm / không gian để lọc; "Tải thêm" theo keyset. Biên tập viên xem nhật ký không gian của mình ở tab **Nhật ký** của `/admin/spaces/:id` (`?tab=audit`) | Admin | `?entity=&action=&actor=&space=&from=&to=` (ngày `YYYY-MM-DD`) |
+| `/search` | Tìm kiếm toàn site (P6-10, D-45): không gian, bài học (đoạn trích + mục chứa chữ tìm, link tới heading), quiz, từng câu hỏi (mở Kho đáp án), tài liệu khác; nhóm theo loại, "Xem thêm" theo trang. Nút kính lúp trên header, phím tắt `/` (không bắt khi đang gõ, có hộp thoại, đang làm bài) | Mọi người (kết quả theo quyền xem) | `?q=&type=all\|space\|lesson\|quiz\|question\|other&space=<uuid>` |
 | `/help` | Hướng dẫn | Mọi người | Có mục riêng cho admin về nhập bằng AI |
 | `*` | 404 | | Không gian `private` cũng hiện 404 |
 
@@ -70,7 +72,9 @@ Bốn màn hình như `trietgk1`, giữ cùng bố cục để người quen kh�
 3. **Kết quả**: 4 ô số (Đúng / Sai / Bỏ trống / Thời gian), vòng phần trăm, nút Làm lại câu sai · Làm lại đề này · Về không gian; "Xem lại đáp án" có lọc.
 4. **Kho đáp án**: 3 chế độ (Đầy đủ / Chỉ đáp án đúng / Thẻ), ô tìm không dấu, nhảy câu Ctrl K.
 
-Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tập) hoặc ở màn xem lại (thi thử); hiển thị Markdown/KaTeX/ảnh trong đề.
+Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tập) hoặc ở màn xem lại (thi thử, nếu bật `showExplanationInExam`); hiển thị Markdown/KaTeX/ảnh trong đề.
+
+Giải thích ở thi thử theo cài đặt quiz `showExplanationInExam` (tab Cài đặt, mặc định tắt): tắt thì sau khi nộp bài chỉ thấy đúng / sai và đáp án đúng (màn kết quả vốn không có giải thích; màn xem lại có thêm một dòng báo giải thích đã bị ẩn); bật thì màn xem lại hiện cả giải thích. Luyện tập luôn hiện giải thích. Trong lúc đang thi thử dở (chưa nộp), Kho đáp án bị khoá (thay bằng màn "Đang thi thử dở" + nút Tiếp tục); nộp hoặc bỏ bài thì kho mở lại, có giải thích (kho là công cụ ôn tập, mở cả trước khi thi nên cài đặt này không áp dụng cho kho).
 
 ### 3.5 Bài học
 

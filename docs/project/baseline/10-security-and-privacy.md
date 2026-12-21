@@ -74,6 +74,7 @@ Dữ liệu cá nhân lưu:
 | Mã mời đã dùng | `invite_redemptions` | Admin |
 | Lượt làm bài, câu sai, tiến độ đọc (Phase 5) | `attempts`, `question_stats`, `lesson_progress` | Chính người đó **và admin, theo từng người** (D-20). Ghi rõ trên trang đăng ký, `/me` và /help |
 | Tiến độ của khách | `localStorage` trình duyệt của họ | Chỉ họ |
+| Nhật ký thao tác: ai (tên hiển thị, vai trò lúc đó) sửa gì, lúc nào (P6-03, D-43) | `audit_logs` (giữ 180 ngày) | Admin: tất cả. Biên tập viên: dòng của không gian mình sửa được (thấy tên người cùng sửa). Không lưu nguyên văn nội dung dài, không bao giờ lưu mật khẩu / mã băm, không lưu email |
 
 - Không dùng analytics bên thứ ba ở MVP. Nếu thêm (Phase 6): công cụ không cookie (Netlify Analytics hoặc Plausible), ghi vào /help.
 - Xoá tài khoản xoá luôn `profiles`, `attempts`, `question_stats`, `lesson_progress` (cascade).
