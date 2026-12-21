@@ -240,7 +240,7 @@ int sum(int n) {
 | Cú pháp | Hiển thị bằng |
 | --- | --- |
 | GFM: heading, danh sách, bảng, danh sách việc, gạch ngang, link tự động, chú thích cuối | remark-gfm |
-| `$…$`, `$$…$$` | remark-math + rehype-katex |
+| `$…$`, `$$…$$` | remark-math + rehype-katex. Một `$` trơn luôn mở công thức, nên dấu `$` thường (giá tiền, biến shell) viết `\$`; trong code fence và `` `…` `` thì giữ nguyên |
 | Code fence có tên ngôn ngữ | Shiki, nút copy |
 | ```` ```mermaid ```` | Mermaid (tải lười) |
 | `> [!NOTE]` `> [!TIP]` `> [!IMPORTANT]` `> [!WARNING]` `> [!CAUTION]` | Callout kiểu GitHub |
@@ -255,6 +255,38 @@ Heading cấp 2 (`##`) là mục chính của mục lục; cấp 3 là mục con
 
 - Lỗi: thiếu front matter / `format` / `title`; YAML hỏng.
 - Cảnh báo: có `# ` trong thân bài; `asset:` chưa upload (`W_MISSING_ASSET`, liệt kê để upload ngay trong wizard); khối Mermaid không dựng được (thử dựng trong lúc xem trước); code fence không có tên ngôn ngữ; HTML sẽ bị lọc.
+
+### 2.5 Front matter: tập con YAML
+
+`src/formats/svlf.ts` không dùng thư viện YAML mà đọc một tập con, đủ cho sáu khoá ở §2.2. Mẫu prompt bài học ([08 §4.5–4.6](08-ai-import-assistant.md#45-lesson-convert-chuyển-tài-liệu-thành-bài-học)) dạy Claude viết đúng tập con này.
+
+| Được | Không được (báo `E_YAML`) |
+| --- | --- |
+| Mỗi khoá một dòng `khoá: giá trị`, sát lề trái | Thụt đầu dòng, khoá con lồng bên trong (map lồng nhau), `{…}` |
+| Chuỗi trơn, kể cả có `: ` ở giữa (`title: Câu 1: Đổi hệ`) | Chuỗi trơn bắt đầu bằng `[` (bị đọc thành danh sách) |
+| Chuỗi trong nháy kép (escape như JSON: `\"`, `\\`) hoặc nháy đơn (`''` là một dấu `'`) | Nháy không đóng, chữ thừa sau dấu nháy đóng |
+| Số, `true` / `false`, `null` / `~` | Anchor, tag, khoá trùng |
+| Danh sách `[a, "b, c"]` hoặc các dòng `- a` ngay dưới khoá | Danh sách lồng danh sách |
+| Khối `\|` / `>` (thụt đầu dòng) | |
+
+- `#` đứng đầu giá trị hoặc sau một khoảng trắng mở chú thích: `title: Bài 3 #2` chỉ còn `Bài 3`. Giá trị có `#` (hoặc bắt đầu bằng `[ { " ' | >`) thì đặt trong nháy kép.
+- Khoá ngoài §2.2: cảnh báo `W_UNKNOWN_KEY`, bị bỏ.
+- Giới hạn (`SVLF_LIMITS`): `title` ≤ 200 ký tự, `summary` ≤ 500, `tags` ≤ 20 thẻ mỗi thẻ ≤ 50; thân bài ≤ 500.000 ký tự (> 200.000 thì cảnh báo `W_LARGE`); tên sau `asset:` theo `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$`, ≤ 120 ký tự (sai thì `W_ASSET_NAME`).
+
+### 2.6 Bóc từ câu trả lời của Claude và chia lô
+
+**Bóc** (`extractMarkdownBlocks` / `parseLessonInput`):
+
+- Mẫu prompt yêu cầu **một** khối mở bằng ````` ````markdown ````` (bốn dấu `` ` ``) và đóng bằng ````` ```` `````, để các khối ```` ``` ```` bên trong (code, mermaid) không làm đứt khối ngoài.
+- Claude lỡ dùng ```` ```markdown ```` (ba dấu): lấy tới dòng ```` ``` ```` trơn cuối cùng của câu trả lời. Không có khối: lấy từ dòng `---` mở front matter.
+- Chữ ngoài khối (danh sách ảnh cần tải lên, dòng trạng thái lô) bị bỏ qua.
+
+**Chia lô** (tài liệu dài, mỗi lượt "tiếp" một lô, giống SVQF):
+
+- Mỗi lô là một tài liệu SVLF đầy đủ: front matter **chép y nguyên** lô 1, thân bài nối tiếp chỗ lô trước dừng (không lặp, không tóm tắt lại).
+- Chỉ cắt lô ở ranh giới heading: `lesson-convert` cắt ở đầu một mục `##` (mục quá dài thì ở đầu một `###`); `lesson-solve-exam` cắt ở đầu một câu `###`. Lô bắt đầu giữa một mục `##` không lặp lại heading `##` đó, nên khi kiểm riêng lô đó có thể có `W_HEADING_SKIP`.
+- Sau khối: danh sách "Ảnh cần tải lên:" (mỗi dòng `- <tên>: <hình nào, trang mấy>`) nếu lô có `asset:`, rồi dòng trạng thái `Còn tiếp — trả lời 'tiếp' để lấy lô sau` hoặc `HẾT` ở lô cuối.
+- Wizard (P4-21) lấy front matter của lô 1, nối thân bài các lô theo thứ tự (cách một dòng trống) rồi kiểm tra trên bài đã nối; front matter các lô sau khác lô 1 thì cảnh báo.
 
 ## 3. Phiên bản định dạng
 

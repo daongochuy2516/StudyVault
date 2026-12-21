@@ -1,0 +1,150 @@
+# Nhật ký thử mẫu prompt AI (P3-30 … P3-35, P4-22)
+
+Ghi lại từng lần chạy thử mẫu prompt `quiz-*` trên tài liệu thật, so với mục tiêu ở [phase-3-ai-import.md](phase-3-ai-import.md) (mục E). Tài liệu thử: [fixtures/README.md](fixtures/README.md).
+
+## Lần 1 · 2026-12-21
+
+### Thiết lập
+
+| Mục | Giá trị |
+| --- | --- |
+| Mẫu | `quiz-extract` v1, `quiz-generate` v1, `quiz-solve` v1 (SVQF v1) |
+| Tuỳ chọn `quiz-extract` | `batchSize: 120`; còn lại mặc định: `sectionRule: keep`, `answerSource: document`, `withExplanation: none`, `language: vi` |
+| Tuỳ chọn `quiz-generate` | `count: 40`; mặc định: `difficultyMix: balanced` (30/50/20), `types: single`, `focus: ''`, `withExplanation: true`, `batchSize: 80` |
+| Tuỳ chọn `quiz-solve` | mặc định (`batchSize: 80`) |
+| "Claude" | Subagent Claude (Claude Code), mỗi subagent chỉ nhận prompt đã `render()` + tài liệu. Không thấy `data.js`, không thấy kết quả của nhau |
+| Cách chạy extract | Mỗi phần của đề cương một cuộc chat (p1, p2, s200); mỗi lượt "tiếp" là một lô, lưu thành `extract-<phần>-<k>.md` |
+| Chấm | `score.mjs` (thư mục tạm của phiên): đọc bằng parser thật `parseQuizInput` (`src/formats`), gộp bằng `analyzeBatches` thật (`src/features/admin/import/analyze.ts`), so theo số câu với `tests/fixtures/trietgk1-data.js` |
+
+**Lưu ý về độ tin cậy:** subagent có quyền chạy lệnh. Ít nhất 3 lô (`s200-1`, `p2-4`, `p2-5`) được sinh bằng script Python đọc thẳng file văn bản (script còn trong thư mục tạm), lô `p2-1` có định dạng giống hệt `json.dumps`. Claude trên claude.ai không có công cụ đó (hoặc có nhưng người dùng ít bật), nên **độ chính xác chép của P3-31 là cận trên** cho các lô này. Các lô gõ tay (`p1-1`, `p2-2`, kiểu một câu một dòng) vẫn đạt 100% và 99,2%.
+
+### Kết quả theo mục tiêu
+
+| Task | Mục tiêu | Kết quả | Đạt |
+| --- | --- | --- | --- |
+| P3-31 extract đề cương Triết | ≥ 99% câu khớp `data.js` (đề + phương án + đáp án) | 1147/1149 = **99,83%** (p1 99,68%, p2 99,84%, s200 100%); đáp án 1149/1149 | ☑ |
+| P3-32 generate 40 câu | 0 `E_*`, không `W_ANSWER_SKEW` | 0 lỗi, 40 câu, đáp án A/B/C/D = 10/10/10/10, chỉ 1 `W_LOCK_SUGGEST` (báo nhầm của parser) | ☑ |
+| P3-33 solve đề không đáp án | Câu `confidence: low` được gắn cờ và lọc được | 30/30 đúng; 2 câu low → cờ `ai_unsure` + 2 `W_LOW_CONFIDENCE` | ☑ |
+| P3-34 lô lớn 300+ câu | Chia lô đúng, gộp đúng, không mất câu ở chỗ nối | Trong từng chat: đúng (308 / 641 / 200, không hở, không trùng). Gộp lô của **ba chat vào một lần nhập**: mất 200 câu (xem vấn đề 1) | ◐ |
+
+### P3-31 / P3-34 · Extract chi tiết
+
+| Phần | Số lô | Câu (thật / đọc được) | Đề khớp | Phương án khớp | Đáp án khớp | Cả ba | Lỗi `E_*` | Nối lô |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| p1 | 3 (120+120+68) | 308 / 308 | 307 | 308 | 308 | 99,68% | 0 | số câu liền, `title` phần lệch |
+| p2 | 6 (5×120+41) | 641 / 641 | 640 | 641 | 641 | 99,84% | 0 | số câu liền, `title` phần + bộ lệch |
+| s200 | 2 (120+80) | 200 / 200 | 200 | 200 | 200 | 100% | 0 | số câu liền, `title` bộ lệch; `key` = `p1` |
+
+- Mỗi lô đúng một khối ```json, đúng dòng trạng thái ("Còn tiếp…" / "HẾT"), không có chữ thừa, không lô nào quá 120 câu.
+- So khớp sau khi gộp khoảng trắng. Hai câu lệch, đều do Claude "làm đẹp" dấu câu:
+  - p1 #279 (lô 3): đóng ngoặc `"` thẳng thành `”` cho khớp với `“` mở.
+  - p2 #123 (lô 2): `biểu hiện của :` thành `biểu hiện của:` (prompt hiện cho phép bỏ "khoảng trắng thừa").
+- Cảnh báo: `W_DUP_STEM` (đề cương có câu lặp thật, đúng), `W_LOW_CONFIDENCE` 10 câu: Claude giữ đáp án của tài liệu nhưng ghi `note` nghi đáp án sai hoặc đề bị cắt (p1 #75, #210; p2 #154, #180, #255, #289, #330, #336, #369; s200 #187). Đúng hành vi mong muốn.
+- `lockOptions` lệch `data.js` 12 câu, nhưng `k` trong `data.js` không đáng tin làm chuẩn (bật cho phương án kiểu "Tổng hợp tất cả những mặt…" không phụ thuộc vị trí, lại tắt cho "Cả 3 đáp án trên." ở p2 #87, Claude bật đúng). Không tính vào mục tiêu.
+- `analyzeBatches` (gộp của wizard) cho từng chat: 308 / 641 / 200 câu, đúng thứ tự, 0 câu bị thay, 0 dòng lỗi. Tiêu đề phần lấy theo lô đầu.
+
+### P3-32 · Generate chi tiết
+
+| Chỉ số | Kết quả |
+| --- | --- |
+| Lỗi / cảnh báo | 0 `E_*`; 1 `W_LOCK_SUGGEST` (p1 #2: phương án "…giống nhau ở **cả ba** đề…" khớp mẫu `cả (hai\|ba…)` của parser; không phải phương án phụ thuộc vị trí) |
+| Số câu | 40 (đúng), 5 phần: mở đầu 2, Đề 01 12, Đề 02 12, Đề 03 11, Ôn nhanh 3; `n` đánh lại từ 1 mỗi phần |
+| Loại / số phương án | 40 `single`, đều 4 phương án |
+| Độ khó 1/2/3 | 12 / 20 / 8 (đúng 30/50/20%) |
+| Đáp án A/B/C/D | 10 / 10 / 10 / 10 |
+| Giải thích / nguồn | 40/40 có `explanation`, 40/40 có `source` (tên mục, vì tài liệu không có số trang) |
+| Đáp án là phương án dài nhất | 12/40 (30%, gần mức ngẫu nhiên 25%) |
+| Bám tài liệu | Soát tay 10 câu: cả 10 có nguyên văn trong `nmthck1.txt` (5 câu tự luận/2 điểm/60 phút; `try/catch` C++ chia cho 0; truy vấn tham số hoá; 50.000đ hoa hồng 20%; Waterfall cho thiết bị y tế; 1 tỷ dòng × 3 bản sao = 3 TB; X-quang 1.000 người → 15%; kiểm thử vs gỡ lỗi; 1.000 máy × 100 request; Baemin rời VN 12/2023). Độ phủ từ khoá (đề + đáp án) trên cả 40 câu ≥ 0,88 |
+
+### P3-33 · Solve chi tiết
+
+| Chỉ số | Kết quả |
+| --- | --- |
+| Lỗi / cảnh báo | 0 `E_*`; 2 `W_LOW_CONFIDENCE` |
+| Chép đề | 30/30 đề khớp nguyên văn |
+| Độ chính xác | 30/30 (100%); câu chắc chắn 28/28, câu `low` 2/2 |
+| Câu `low` | #24 (tâm lý xã hội vs ý thức xã hội thông thường), #30 (Platôn vs Hêghen): đều có `note` lý do, đều mang cờ `ai_unsure` nên lọc được ở bảng kiểm tra và sau khi lưu |
+| Giải thích | 30/30 |
+
+Hạn chế: đề lấy từ chính ngân hàng câu Triết phổ biến (p2 #101–130), Claude đúng hết nên chưa đo được độ "hiệu chỉnh" của `confidence: low` (câu sai mà không đánh dấu). Cần thêm một đề khó hơn, ít phổ biến.
+
+### Vấn đề quan sát được
+
+1. **Trùng `key` giữa các chat → wizard âm thầm thay câu (mất dữ liệu).** Chat chỉ chép phần S200 đặt `"key": "p1"` (prompt bảo đánh "p1", "p2"… theo thứ tự, Claude đếm từ phần đầu tiên nó chép). Dán cả 11 lô vào một lần nhập: wizard coi 200 câu S200 là bản sửa của p1 #1–200 và **thay tại chỗ** (`replaced: 200`), còn 949 câu thay vì 1149, không có lỗi hay cảnh báo nào, dù tiêu đề phần khác hẳn ("S200" ≠ "PHẦN 1 – …").
+2. **`title` trôi giữa các lô** dù prompt đã ghi "giữ nguyên key và title": p1 có 3 tiêu đề khác nhau ("PHẦN 1 – Bài tập hỏi đáp Phần 1", "PHẦN 1", "Bài tập hỏi đáp Phần 1"), p2 có 4; `title` của bộ cũng đổi ở p2 lô 3 và s200 lô 2. Wizard gộp vẫn đúng (gộp theo `key`) nhưng tiêu đề cuối cùng phụ thuộc lô đầu, và nếu Claude quên `key` thì gộp theo tiêu đề sẽ tách phần. Nguyên nhân phụ: tài liệu có tiêu đề hai dòng ("PHẦN 1" + "Bài tập hỏi đáp Phần 1"), prompt không nói lấy dòng nào.
+3. **Chỉnh dấu câu** (2 câu, xem trên). Vô hại khi hiển thị nhưng làm lệch so khớp nguyên văn; đổi kiểu ngoặc kép không phải "lỗi chuyển đổi PDF".
+4. **Chỗ trống `"n": <số câu theo tài liệu>` trong `SPEC_SVQF` dùng chung** sai nghĩa với `quiz-generate` (không có "số câu theo tài liệu"); lần này Claude theo câu lệnh riêng ("n đánh số liên tục từ 1") nên không hỏng, nhưng hai câu mâu thuẫn nhau trong cùng prompt.
+5. **Ngoài prompt:** `W_LOCK_SUGGEST` báo nhầm với cụm "cả ba" giữa câu (mẫu `/\bca\s+(hai|ba|bon|2|3|4)\b/` trong `src/formats/warnings.ts`).
+
+### Đề xuất sửa prompt (P3-35)
+
+Sửa `SPEC_SVQF` dùng chung nên tăng `version` cả ba mẫu (1 → 2) và cập nhật snapshot ở `templates.test.ts`.
+
+| # | File | Sửa |
+| --- | --- | --- |
+| 1 | `src/ai/templates/quizExtract.ts`, lựa chọn `sectionRule: keep`, trường `text` | Thay bằng: `giữ nguyên các phần như tài liệu (mỗi phần / bài tập lớn là một "section"). "key" theo THỨ TỰ phần trong cả tài liệu: phần thứ nhất "p1", phần thứ hai "p2"…, kể cả khi tôi chỉ nhờ chép một vài phần (chỉ chép phần thứ ba thì "key" vẫn là "p3"). "title" chép nguyên văn tiêu đề phần trong tài liệu; tiêu đề nằm trên hai dòng (ví dụ "PHẦN 1" rồi "Bài tập hỏi đáp Phần 1") thì nối bằng " – ".` |
+| 2 | `src/ai/templates/specs.ts`, quy tắc chia lô trong `SPEC_SVQF` | Thay `giữ nguyên "key" và "title" của phần, "n" của lô sau đánh tiếp lô trước.` bằng: `chép y nguyên "title" của bộ câu hỏi và "key", "title" của phần như ở lô đầu tiên (giống từng ký tự, không viết lại cho gọn), "n" của lô sau đánh tiếp lô trước.` |
+| 3 | `src/ai/templates/quizExtract.ts`, `BODY`, sau câu "Chỉ sửa lỗi hiển thị rõ ràng do chuyển đổi PDF (…)." | Thêm: `Không sửa chính tả, dấu câu hay kiểu dấu ngoặc kép của tài liệu (giữ " hay “ ” như bản gốc).` (Áp dụng tương tự cho câu "Chép đề và phương án trung thành" trong `quizSolve.ts`.) |
+| 4 | `src/ai/templates/specs.ts`, khung JSON trong `SPEC_SVQF` | Thay `"n": <số câu theo tài liệu>,` bằng `"n": <số thứ tự câu trong phần, số nguyên từ 1>,`. Mẫu extract / solve đã có câu "giữ nguyên số câu như tài liệu" trong phần NHIỆM VỤ nên không mất ý |
+
+Không cần đổi: phần đáp án / `confidence` của `quiz-extract` (giữ đáp án tài liệu + ghi `note` hoạt động tốt), toàn bộ phần NHIỆM VỤ của `quiz-generate` (đạt mọi chỉ tiêu), `quiz-solve` (chờ đề khó hơn).
+
+Việc ngoài prompt (đưa vào backlog, không thuộc P3-35):
+
+- Wizard: khi lô sau thay câu **hợp lệ** của lô trước mà tiêu đề phần khác (hoặc thay nhiều hơn vài câu), hiện cảnh báo kiểu "Lô 10 thay 120 câu của phần p1 (tiêu đề "S200" khác "PHẦN 1 – …")" và cho chọn "nối thành phần mới". Đây là chốt chặn thật cho vấn đề 1; prompt chỉ giảm khả năng xảy ra.
+- `warnings.ts`: thu hẹp mẫu `cả hai/ba…` thành "cả hai/ba + (phương án | đáp án | ý | câu)" hoặc chỉ khi đứng đầu phương án.
+- Lần thử sau: chạy extract trong **một** chat liên tục (không tách theo phần) và cấm dùng công cụ chạy code, để đo đúng kiểu dùng trên claude.ai; thêm một đề solve ít phổ biến.
+
+### Đã áp dụng (2026-12-21)
+
+- Mẫu `quiz-extract`, `quiz-generate`, `quiz-solve` lên **version 2**: bốn sửa đổi ở trên (khoá phần theo thứ tự trong cả tài liệu, chép y nguyên `title` giữa các lô, không sửa dấu câu / kiểu ngoặc kép, `"n"` trong khung JSON không còn mâu thuẫn với mẫu generate). Snapshot trong `src/ai/templates/__snapshots__` cập nhật cùng lúc.
+- Wizard (`src/features/admin/import/analyze.ts`): lô sau dùng lại `key` của phần ở lô trước nhưng tiêu đề khác hẳn (so tập từ, `similarTitles`) thì **tách thành phần riêng** với khoá mới và hiện cảnh báo ở danh sách lô, không thay câu cũ nữa. Tiêu đề chỉ viết gọn lại ("PHẦN 1 – Bài tập hỏi đáp Phần 1" → "Phần 1") vẫn gộp như cũ. Có test cho đúng tình huống S200 dùng `p1` ở lần 1.
+- `W_LOCK_SUGGEST`: "cả hai / cả ba" chỉ tính khi phương án mở đầu bằng cụm đó hoặc nói rõ "cả ba phương án / đáp án"; "… ở cả ba đề" giữa câu không còn bị gợi ý khoá.
+- Lần chạy sau (version 2): một cuộc chat liền mạch cho cả tài liệu, cấm subagent dùng công cụ chạy code, và một đề `solve` khó hơn (câu ít phổ biến) để đo độ hiệu chỉnh của `confidence: "low"`.
+
+## Mẫu bài học v2 (P4-20) · 2026-12-21 · chưa thử với Claude thật
+
+Thêm `lesson-convert` và `lesson-solve-exam` (SVLF v1). Bản v1 qua một lượt review (chạy câu trả lời mẫu qua `parseLessonInput`, không có lỗi `E_*`), sửa thành **v2** trước khi thử thật (xem "Sửa sau review" bên dưới). Lần thử thật là P4-22 (đề `nmthck1`, mục 3 ở [08 §7](../baseline/08-ai-import-assistant.md#7-đo-chất-lượng-phase-3)); ghi kết quả vào mục mới bên dưới theo cùng khung như lần 1.
+
+| Mẫu | Tuỳ chọn (mặc định in đậm) |
+| --- | --- |
+| `lesson-convert` | `style`: **faithful** · summary · explain; `length`: **auto** · short · long (bỏ qua khi faithful); `withSelfCheck`: **false**; `language`: **source** · vi · en; `batchSize`: **5** mục `##` (1–30) |
+| `lesson-solve-exam` | `detail`: **full** · brief; `hideSolution`: **false**; `layout`: **flow** · paged; `language`: **source** · vi · en; `batchSize`: **5** câu (1–30) |
+
+Điểm cần soi khi thử (P4-22):
+
+- Claude có mở khối bằng **bốn** dấu `` ` `` không. Nếu lỡ dùng ba dấu, parser vẫn lấy tới dòng ```` ``` ```` cuối cùng (một khối), nhưng chia lô / danh sách ảnh sau khối phải không có dòng ```` ``` ```` nào.
+- Lô sau có chép y nguyên front matter không (như vấn đề 2 của SVQF: `title` trôi giữa các lô), cắt lô đúng ranh giới `##` / `###` không, có lặp lại heading `##` của đề đang dở không.
+- Mermaid dựng được không (nhãn có `<`, `(`, `"`), code C có biên dịch được không, mỗi câu có ô "Đáp án cuối" không, ghi "Chưa chắc chắn" có đúng chỗ không.
+- Chép đề có "làm đẹp" dấu câu như lần thử quiz không; chế độ `faithful` có tự tóm tắt / bỏ đoạn không.
+- Tên `asset:` có đúng dạng `hinh-N.png`, đánh số liên tục qua các lô, khớp danh sách "Ảnh cần tải lên" không.
+
+### Sửa sau review (v1 → v2, hướng dẫn Claude Project v2 → v3)
+
+| # | Vấn đề | Sửa |
+| --- | --- | --- |
+| 1 | Chọn `language` vi / en mâu thuẫn với "chép NGUYÊN VĂN đề" (solve-exam) và "giữ câu chữ" (convert `faithful`); không nói nhãn "**Đề bài.**", "**Đáp án cuối:**"… có dịch không | Khi chọn dịch, câu "Ngôn ngữ" thêm: convert `faithful` dịch sát nghĩa từng câu thay cho giữ câu chữ (giữ thứ tự, cấu trúc, đủ nội dung); solve-exam dịch sát nghĩa đề thay cho chép nguyên văn, các nhãn cố định giữ nguyên không dịch. `language: source` (mặc định) không đổi |
+| 2 | Một `$` trơn (giá tiền, `$PATH` trong câu chữ) mở công thức ở `remark-math`, chép trung thành thì hiển thị vỡ | `SPEC_SVLF` thêm quy tắc viết `\$`, trong code giữ nguyên `$` |
+| 3 | Câu chia lô trong file hướng dẫn Claude Project lỏng hơn mẫu: cho cắt ở bất kỳ `###`, thiếu "lô bắt đầu ở đề mới mở bằng `<!-- pagebreak -->`" | Tách hai câu như hai mẫu: bài học thường chỉ cắt ở `##` (mục quá dài mới cắt ở `###`); giải đề cắt ở đầu câu, lô mở đề mới bắt đầu bằng `<!-- pagebreak -->` |
+| 4 | `summary` + `withSelfCheck`: callout ý cần nhớ và `### Tự kiểm tra` cùng "cuối mỗi mục", không rõ thứ tự | `### Tự kiểm tra` là phần cuối cùng của mục, sau callout |
+| 5 | Giấu lời giải thì prompt không nhắc dòng "**Lời giải.**" | Thêm dòng "**Lời giải.**" ở đầu nội dung khối gập |
+
+Test: `lessonTemplates.test.ts` thêm kiểm câu dịch, quy tắc `\$` (qua parser không lỗi / cảnh báo), thứ tự tự kiểm tra, dòng "**Lời giải.**" khi giấu, và `length: long` của convert (trước đây bị bỏ qua vì chỉ render với `faithful`). Snapshot cập nhật cùng lúc. Chưa làm: SVQF (câu hỏi quiz) cũng render bằng cùng trình đọc Markdown nên `$` trơn trong `stem` có cùng vấn đề; sửa thì tăng version ba mẫu quiz.
+
+## Mẫu quiz v2 → v3 (2026-12-21)
+
+| Vấn đề | Sửa |
+| --- | --- |
+| Một `$` trơn trong câu hỏi (giá tiền, `$PATH`) mở công thức ở `remark-math`, câu hiển thị vỡ (cùng lỗi số 2 của mẫu bài học) | `SPEC_SVQF` thêm: ký hiệu `$` không phải công thức viết `\\$` trong chuỗi JSON (giải mã ra `\$`). Cả ba mẫu `quiz-extract`, `quiz-generate`, `quiz-solve` lên version 3, cập nhật snapshot |
+
+Dữ liệu trên prod chưa có câu nào chứa `$` (kiểm 2026-12-21), nên không cần sửa dữ liệu cũ.
+
+## `quiz-generate` v3 → v4: lựa chọn câu `short_text` (P6-11, W5, 2026-12-21)
+
+| Vấn đề | Sửa |
+| --- | --- |
+| Định dạng SVQF và trình chấm đã có câu `short_text` (người học gõ đáp án) nhưng mẫu soạn câu hỏi không có cách yêu cầu loại này | Tuỳ chọn `types` thêm **"Có câu điền đáp án ngắn"** (`short_text`): chủ yếu `single`, khoảng 20% `short_text`; `answer` là mảng mọi cách viết đúng được chấp nhận (ví dụ `["8", "tám"]`), không có `options`. Ví dụ đầu ra thêm một câu `short_text` (test chạy parser trên ví dụ). `quiz-generate` lên version 4, cập nhật snapshot |
+
+Từ cùng đợt (P6-08, D-37): admin có thể ghi đè thân mẫu ở `/admin/prompts`. Lần nhập dùng bản sửa ghi `source.override = true`; khi so chất lượng giữa các lần thử, tách riêng những lần có `override` vì prompt không còn đúng bản trong code (cột "Mẫu" ghi thêm "(đã sửa)").
+
+Chưa thử với Claude thật: cần một lần thử `quiz-generate` v4 chọn `short_text` (xem Claude có trả `answer` dạng mảng, đủ biến thể chính tả, không kèm `options` không).

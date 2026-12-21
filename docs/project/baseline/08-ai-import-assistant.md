@@ -40,18 +40,31 @@ Bản nháp của wizard (mẫu, tuỳ chọn, các lô đã dán) lưu `localSt
 export type PromptTemplate = {
   id: 'quiz-extract' | 'quiz-generate' | 'quiz-solve' | 'lesson-convert' | 'lesson-solve-exam';
   version: number;              // tăng khi sửa nội dung prompt
-  output: 'svqf' | 'svlf';
-  outputVersion: 1;             // version định dạng mà prompt yêu cầu
+  output: 'svqf' | 'svlf';      // TemplateOutput: wizard biết mẫu sinh quiz hay bài học
+  outputVersion: 1;             // SVQF_VERSION hoặc SVLF_VERSION, theo output
   title: string; description: string; attachHint: string;
   options: TemplateOption[];    // khai báo form ở bước 2
-  render(opts: Record<string, unknown>): string;
+  body: string;                 // thân mẫu có chỗ trống {{tên}} (admin ghi đè được, P6-08)
+  vars(opts?): Record<string, OptionValue>;  // giá trị mọi chỗ trống, tính từ tuỳ chọn
+  render(opts?, body?): string; // fillTemplate(body ?? this.body, vars(opts))
   example: string;              // ví dụ đầu ra, test chạy schema trên nó
 };
 ```
 
-- Mỗi mẫu là một file `.ts`. Phần đặc tả định dạng dùng chung lấy từ `src/ai/templates/specs.ts`, để mọi mẫu nói cùng một thứ.
+- Mỗi mẫu là một file `.ts`. Phần đặc tả định dạng dùng chung lấy từ `src/ai/templates/specs.ts` (`SPEC_SVQF`, `SPEC_SVLF`), để mọi mẫu nói cùng một thứ.
+- Danh mục (`src/ai/templates/index.ts`): `QUIZ_TEMPLATES`, `LESSON_TEMPLATES`, `ALL_TEMPLATES`, `templatesFor(output)`, `findTemplate(id)` (mọi mẫu). Wizard dùng `TEMPLATES` / `getTemplate(id)`, hiện chỉ gồm mẫu quiz vì wizard mới đọc SVQF; P4-21 chuyển sang lọc `ALL_TEMPLATES` theo `output`.
 - Test (Vitest): với mỗi mẫu, `render()` với tuỳ chọn mặc định không còn `{{…}}` chưa điền, và `example` qua được schema zod. Đổi định dạng mà quên sửa prompt là test đỏ.
-- Admin sửa mẫu ngay trong web (lưu DB, ghi đè bản trong code) để ở [backlog](../plan/backlog.md).
+- Test thêm: `render(opts) === fillTemplate(body, vars(opts))`, và tập khoá của `vars()` đúng bằng tập chỗ trống của `body`.
+
+### 3.1 Admin sửa mẫu trong web (P6-08, D-37)
+
+- Trang `/admin/prompts` (chỉ admin, mục "Mẫu prompt" trên thanh quản trị). Mẫu đang chọn và chế độ xem nằm trên URL: `?t=<id>&view=edit|preview|diff`.
+- Bản sửa lưu ở bảng `prompt_overrides` (một dòng mỗi mẫu: `template_id`, `body`, `based_on_version`, `updated_by`, `updated_at`; xem [06](06-data-model.md)). Người tạo được không gian đọc được (`can_create_space()`: admin, biên tập viên — đúng những người mở được wizard); thành viên không đọc (Claude Skill tải ở /help khi đó dùng mẫu trong code); chỉ admin ghi.
+- Chỗ trống hợp lệ của một mẫu = khoá của `vars()` (`PLACEHOLDERS[id]` trong `src/ai/overrides.ts`). Kiểm khi gõ (`checkOverride`): không có chỗ trống lạ, **bắt buộc** còn `{{SPEC_SVQF}}` (mẫu quiz) hoặc `{{SPEC_SVLF}}` (mẫu bài học), không rỗng, ≤ 50 000 ký tự. Sai thì không cho lưu.
+- Áp dụng (`applyOverrides` / `withOverride`): wizard và Claude Skill dùng bản sửa **nếu hợp lệ**; bản lưu sai (code đổi chỗ trống, mẫu không còn) bị bỏ qua, dùng bản trong code, trang `/admin/prompts` báo "Bản sửa lỗi". Đọc `prompt_overrides` lỗi (chưa chạy 012, mạng) cũng coi như không có bản sửa.
+- `version` vẫn là version của mẫu trong code; lần nhập dùng bản sửa ghi thêm `source.override = true` (hiện nhãn "Mẫu đã sửa" trong Lịch sử nhập).
+- `based_on_version` = version code lúc lưu. Code lên version mới hơn → cảnh báo "Code mới hơn"; tab "So với bản gốc" so từng dòng bản trong code với bản đang soạn (`diffLines`). Lưu lại (kể cả không đổi chữ) để ghi version mới, hoặc "Đặt lại mặc định" (xoá dòng).
+- Tab "Xem trước": `render({}, bản đang soạn)` với tuỳ chọn mặc định, như bước 3 của wizard.
 
 ## 4. Các mẫu (bản nháp nội dung)
 
@@ -136,7 +149,7 @@ mọi đáp án nằm trong phạm vi phương án.
 
 Dùng khi: tài liệu là bài giảng / giáo trình / tóm tắt, **chưa có** câu hỏi.
 
-Tuỳ chọn: `count` (mặc định 40), `difficultyMix` (ví dụ 30% dễ, 50% vừa, 20% khó), `types` (chỉ single / có multiple / có true_false), `focus` (chủ đề cần nhấn), `withExplanation` (mặc định có), `language`, `batchSize`.
+Tuỳ chọn: `count` (mặc định 40), `difficultyMix` (ví dụ 30% dễ, 50% vừa, 20% khó), `types` (chỉ single / có multiple / có true_false / có `short_text`: khoảng 20% câu điền đáp án ngắn, `answer` là mảng mọi cách viết đúng, từ v4), `focus` (chủ đề cần nhấn), `withExplanation` (mặc định có), `language`, `batchSize`.
 
 ```text
 Bạn là giảng viên ra đề cho web học tập StudyVault. Tôi đính kèm tài liệu học.
@@ -171,42 +184,89 @@ NHIỆM VỤ: Chép từng câu sang SVQF và chọn đáp án đúng.
 
 ### 4.5 `lesson-convert`: chuyển tài liệu thành bài học
 
-Dùng khi: muốn biến slide / giáo trình / ghi chép thành một bài học dễ đọc trên điện thoại.
+Dùng khi: muốn biến slide / giáo trình / ghi chép thành một bài học dễ đọc trên điện thoại. Code: `src/ai/templates/lessonConvert.ts` (v2).
 
-Tuỳ chọn: `style` (giữ sát tài liệu / tóm tắt ôn thi / giải thích kỹ), `length`, `withSelfCheck` (thêm mục "Tự kiểm tra" dạng `<details>` cuối mỗi phần), `language`.
+| Tuỳ chọn | Mặc định | Lựa chọn |
+| --- | --- | --- |
+| `style` | `faithful` | `faithful` giữ sát tài liệu (chép trung thành, chỉ đổi cách trình bày) · `summary` tóm tắt ôn thi (cuối mỗi `##` có `> [!IMPORTANT]` ý cần nhớ) · `explain` giải thích kỹ (thêm ví dụ; kiến thức ngoài tài liệu đặt trong `> [!NOTE]` mở đầu "Ngoài tài liệu:") |
+| `length` | `auto` | `auto` · `short` · `long`. **Không áp dụng với `faithful`** (prompt ghi "như tài liệu gốc"), vì chép trung thành thì không rút gọn hay thêm ý |
+| `withSelfCheck` | `false` | Cuối mỗi `##` thêm `### Tự kiểm tra` 2–4 câu, đáp án trong `<details>`; là phần cuối cùng của mục, sau callout ý cần nhớ của `summary` |
+| `language` | `source` | `source` giữ ngôn ngữ tài liệu · `vi` · `en` (dịch sát nghĩa, giữ code / công thức / tên riêng). Với `faithful`, prompt nói rõ dịch sát nghĩa từng câu thay cho "giữ câu chữ" (vẫn giữ thứ tự, cấu trúc, đủ nội dung). SVLF không có trường ngôn ngữ nên đây chỉ là câu lệnh |
+| `batchSize` | 5 | 1–30 mục `##` mỗi lô |
+
+Quy tắc chép trung thành (`faithful`): giữ thứ tự và câu chữ; chỉ sửa lỗi hiển thị do chuyển đổi PDF (vỡ dòng, khoảng trắng thừa, dấu tiếng Việt bị tách, gạch nối cuối dòng); không sửa chính tả, dấu câu, kiểu dấu ngoặc kép; không tóm tắt, không thêm ý; bỏ đầu trang / chân trang / số trang lặp lại. Ở mọi phong cách: giữ chính xác thuật ngữ, công thức, số liệu, tên riêng, code; hình đơn giản vẽ lại bằng Mermaid hoặc bảng.
+
+Khung prompt:
 
 ```text
 Bạn là người biên soạn tài liệu cho web học tập StudyVault. Tôi đính kèm tài liệu nguồn.
 
-NHIỆM VỤ: Viết một bài học theo định dạng SVLF v1 (Markdown có front matter) từ tài liệu này.
-Phong cách: {{styleText}}. Độ dài: {{lengthText}}.
+NHIỆM VỤ: Viết một bài học theo định dạng SVLF bên dưới từ tài liệu này, dễ đọc trên điện thoại.
+- Phong cách: {{styleText}}
+- Độ dài: {{lengthText}}
+- Ngôn ngữ: {{languageText}}
+- Cấu trúc: mỗi chương / mục lớn là một "## ", mục nhỏ là "### ". …
+- Tự kiểm tra: {{selfCheckText}}
+- "title" … "summary" … "tags" …
 
-ĐỊNH DẠNG (trả về trong MỘT khối ```markdown):
----
-format: studyvault.lesson
-version: 1
-title: <tiêu đề>
-summary: <một câu mô tả>
-tags: [<thẻ>, <thẻ>]
----
-<thân bài>
+{{SPEC_SVLF}}   ← batchRule: cắt lô ở đầu một mục "## " (mục quá dài thì ở đầu một "### ")
 
-QUY TẮC THÂN BÀI:
-- Mục chính dùng "## ", mục con "### ". KHÔNG dùng "# " (tiêu đề đã ở front matter).
-- Công thức: $...$ trong dòng, $$...$$ riêng dòng (LaTeX). Code: ```ngôn-ngữ.
-- Lưu đồ / sơ đồ: dùng khối ```mermaid (flowchart TD). Bảng: bảng Markdown.
-- Ghi chú nổi bật: "> [!NOTE]", "> [!TIP]", "> [!IMPORTANT]", "> [!WARNING]".
-- Đáp án / lời giải muốn giấu: <details><summary>Xem đáp án</summary> ... </details>.
-- Hình trong tài liệu không chép được: chèn ![Hình N: mô tả ngắn](asset:hinh-N.png) đúng chỗ,
-  người soạn sẽ tải ảnh lên sau. Không bịa URL ảnh.
-- Không dùng HTML nào khác ngoài <details>, <summary>, <kbd>, <sub>, <sup>, <mark>, <br>.
-{{selfCheckText}}
-- Ngoài khối ```markdown, không viết gì thêm.
+Trước khi trả lời, tự kiểm tra: không bỏ sót chương / mục nào; không có heading "# "; …
 ```
 
 ### 4.6 `lesson-solve-exam`: giải đề thi tự luận (kiểu `nmthck1`)
 
-Như `lesson-convert`, nhưng nhiệm vụ là "giải chi tiết từng câu của đề đính kèm": mỗi đề là một `##`, mỗi câu là một `###`, có lời giải từng bước, code/lưu đồ nếu đề yêu cầu, ô "Đáp án cuối" ở cuối mỗi câu, và `<!-- pagebreak -->` giữa các đề.
+Dùng khi: có đề tự luận (một hoặc nhiều đề) chưa có lời giải. Đề trắc nghiệm thuần thì dùng `quiz-solve`. Code: `src/ai/templates/lessonSolveExam.ts` (v2).
+
+| Tuỳ chọn | Mặc định | Lựa chọn |
+| --- | --- | --- |
+| `detail` | `full` | `full` chi tiết từng bước · `brief` ngắn gọn |
+| `hideSolution` | `false` | Mọi thứ sau đề bài của câu (bắt đầu bằng dòng `**Lời giải.**`) nằm trong một `<details><summary>Xem lời giải</summary>` để người học tự làm trước |
+| `layout` | `flow` | `flow` không ghi `layout` · `paged` ghi `layout: paged` (mỗi đề một trang nhờ `<!-- pagebreak -->`) |
+| `language` | `source` | Như 4.5. Chọn `vi` / `en` mà đề khác ngôn ngữ thì đề bài dịch sát nghĩa thay cho chép nguyên văn; các nhãn `### Câu N.`, `**Đề bài.**`, `**Lời giải.**`, `**Đáp án cuối:**`, `**Chưa chắc chắn:**` giữ nguyên, không dịch |
+| `batchSize` | 5 | 1–30 câu mỗi lô (đếm mọi đề) |
+
+Cấu trúc bắt buộc:
+
+````markdown
+## Đề thi mẫu số 1
+
+### Câu 1. <yêu cầu tóm tắt>
+
+**Đề bài.** <chép nguyên văn, kể cả số điểm>
+
+**Lời giải.**
+
+1. …
+2. …   (code chạy được; lưu đồ bằng ```mermaid nếu đề yêu cầu)
+
+> [!IMPORTANT]
+> **Đáp án cuối:** …
+
+> [!WARNING]
+> **Chưa chắc chắn:** …   (chỉ khi không chắc: đề mờ, có thể sai, thiếu dữ kiện, nhiều cách hiểu)
+
+<!-- pagebreak -->
+
+## Đề thi mẫu số 2
+````
+
+- Chép đề theo cùng quy tắc trung thành như `quiz-solve`; không bỏ sót câu.
+- Câu nhiều ý: mỗi ý mở đầu `**a)**`, ô đáp án liệt kê từng ý. Câu trắc nghiệm lẫn trong đề: phương án thành danh sách `- A. …`, ô đáp án ghi chữ cái.
+- Kiểm tra lại trước khi ghi đáp án (thay số, chạy tay code).
+- Chia lô: chỉ cắt ở đầu một câu `###`; lô bắt đầu giữa đề không lặp lại `##` của đề; lô bắt đầu ở đề mới mở bằng `<!-- pagebreak -->`.
+
+### 4.6a Phần đặc tả dùng chung cho bài học (`SPEC_SVLF`)
+
+Trong `src/ai/templates/specs.ts`, chèn vào cuối cả hai mẫu bài học và vào file hướng dẫn Claude Project. Một chỗ trống `{{batchRule}}` (mỗi mẫu cắt lô một kiểu). Nội dung bám parser `src/formats/svlf.ts` ([07 §2](07-content-formats.md#2-svlf-v1-bài-học)):
+
+- Đầu ra là **một** khối mở bằng ````` ````markdown ````` (bốn dấu `` ` ``) để khối ```` ``` ```` bên trong không làm đứt; kèm khung mẫu front matter + `##` / `###` (test xác nhận khung qua parser không lỗi, không cảnh báo).
+- Front matter: chỉ sáu khoá `format`, `version`, `title`, `summary`, `tags`, `layout`; một cấp, sát lề, không khoá con; giá trị có `#` hoặc bắt đầu bằng `[ { " ' | >` thì đặt trong nháy kép; `tags` dạng `[a, b]`; giới hạn lấy từ `SVLF_LIMITS` ([07 §2.5](07-content-formats.md#25-front-matter-tập-con-yaml)).
+- Thân bài: không `# `, heading đầu là `##`, không nhảy cấp (`W_H1`, `W_HEADING_SKIP`); không dùng dòng `---` / `===` làm đường kẻ (thành heading setext); dấu `$` không phải công thức (giá tiền, biến shell) viết `\$` vì trình đọc (`remark-math`) coi một `$` trơn là mở công thức, trong code thì giữ nguyên; code fence luôn có tên ngôn ngữ, không có thì `text` (`W_CODE_LANG`); Mermaid `flowchart TD`, nhãn có ký tự đặc biệt đặt trong nháy kép; callout `NOTE` `TIP` `IMPORTANT` `WARNING` `CAUTION`; `<details>` có dòng trống quanh nội dung; chỉ HTML trong `SVLF_ALLOWED_HTML` (`W_HTML`); `<!-- pagebreak -->`.
+- Ảnh: không bịa URL; hình không vẽ lại được thì `![Hình N: mô tả](asset:hinh-N.png)`, tên chữ thường `[a-z0-9._-]` (`W_ASSET_NAME`), N liên tục qua các lô. Sau khối liệt kê "Ảnh cần tải lên:" `- <tên>: <hình nào, trang mấy>` để người soạn biết ảnh nào ứng với tên nào.
+- Chia lô: mỗi lô là một khối đầy đủ, front matter chép y nguyên lô 1, thân bài nối tiếp; dòng trạng thái `Còn tiếp — trả lời 'tiếp' để lấy lô sau` / `HẾT` như mẫu quiz ([07 §2.6](07-content-formats.md#26-bóc-từ-câu-trả-lời-của-claude-và-chia-lô)).
+
+Test (`src/ai/templates/lessonTemplates.test.ts`): snapshot prompt mặc định và một biến thể của mỗi mẫu; mọi tổ hợp tuỳ chọn không còn `{{…}}`; `example` của mỗi mẫu qua `parseLessonInput` không lỗi, không cảnh báo, danh sách ảnh khớp `asset:`; chia ví dụ `lesson-solve-exam` thành hai lô theo quy tắc rồi nối lại ra đúng bài gốc.
 
 ### 4.7 Prompt sửa lỗi (tự sinh)
 
@@ -228,9 +288,24 @@ Khi dán kết quả sửa vào, web **thay** các câu trùng (`key` của ph�
 
 ## 5. Claude Project instructions (F-69)
 
-Nút "Tải hướng dẫn cho Claude Project" sinh file `studyvault-claude-instructions.md` gồm: vai trò, toàn bộ `SPEC_SVQF` + đặc tả SVLF, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5). Admin tạo một Project trên claude.ai, dán file vào phần instructions. Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn, không phải copy prompt mỗi lần.
+Nút "Tải hướng dẫn cho Claude Project" sinh file `studyvault-claude-instructions.md` (`src/ai/instructions.ts`, hướng dẫn v4; mẫu quiz v3 thêm quy tắc `\$`) gồm: vai trò, toàn bộ `SPEC_SVQF` + `SPEC_SVLF`, và bảng "khi tôi nói X thì làm Y" (ví dụ: "trích quiz" → mẫu 4.2, "soạn 30 câu" → 4.3, "giải đề" → 4.4, "làm bài học" → 4.5, "giải đề tự luận" → 4.6). Admin tạo một Project trên claude.ai, dán file vào phần instructions. Từ đó chỉ cần đính kèm tài liệu và gõ một câu ngắn, không phải copy prompt mỗi lần.
 
-Biến thể: đóng gói thành **Claude Skill** (thư mục `SKILL.md` + ví dụ, nén `.zip`) để tải lên Claude. Để Phase 6.
+### 5.1 Claude Skill (P6-25)
+
+Nút "Tải Claude Skill (.zip)" (bước 3 của wizard, cạnh nút tải hướng dẫn Project; và mục `/help#claude-skill`) sinh `studyvault-import-skill.zip` ngay trên trình duyệt (`src/ai/skill.ts`, `buildSkillFiles(overrides)` + `buildSkillZip`; thư viện nén `fflate` tải lười khi bấm). Gói gồm bản mẫu admin đã sửa (nếu hợp lệ):
+
+```text
+studyvault-import/
+  SKILL.md                    front matter name + description, bảng "khi nào dùng mẫu nào", quy trình
+  templates/<id>.md           prompt của từng mẫu, điền tuỳ chọn mặc định (ghi chú nếu là bản admin sửa)
+  reference/svqf.md           đặc tả SVQF (như file hướng dẫn Project)
+  reference/svlf.md           đặc tả SVLF
+  examples/<id>.json | .md    ví dụ đầu ra của từng mẫu
+```
+
+- `name: studyvault-import` (≤ 64 ký tự, `[a-z0-9-]`, không chứa "claude" / "anthropic"); `description` ≤ 1024 ký tự, không có thẻ XML, ghi bằng chuỗi JSON trong YAML (có dấu `:`). Test kiểm các ràng buộc này, parse lại mọi ví dụ và giải nén lại zip.
+- Cài: claude.ai → Settings → Capabilities → bật Skills → "Upload skill" → chọn file zip. Admin sửa mẫu (hoặc web cập nhật mẫu) thì tải lại và tải lên thay bản cũ.
+- Khác Claude Project: skill dùng được trong mọi cuộc trò chuyện. `SKILL_VERSION` tăng khi đổi bố cục gói.
 
 ## 6. Kiểm tra và an toàn
 
@@ -239,6 +314,7 @@ Biến thể: đóng gói thành **Claude Skill** (thư mục `SKILL.md` + ví d
 - Giới hạn kích thước một lần dán: 5 MB văn bản, 2000 câu.
 - Lưu bằng RPC kiểm lại ràng buộc lần nữa ở server (client có thể bị sửa).
 - `source` của quiz ghi `via: 'ai-paste'`, mẫu và version mẫu đã dùng, để sau này truy được câu nào đến từ đâu.
+- Mỗi lần lưu bằng wizard (và mỗi lần nhập file SVQF) ghi một dòng `import_runs` kèm ảnh chụp phần bị ghi đè (P6-07, D-37). Bước Lưu xong không tự chuyển trang mà hiện "Đã lưu · Hoàn tác" (hoàn tác ngay lần vừa lưu), nút mở trang soạn và nút "Nhập lô khác"; thanh bước và nút Quay lại ẩn đi để không lưu trùng cùng lô (sau khi hoàn tác thì có "Sửa lại rồi lưu" để quay về bước Lưu với lô cũ). Trang soạn quiz (tab "Xuất / Nhập file") và trang soạn bài học có mục "Lịch sử nhập": hoàn tác được lần mới nhất chưa hoàn tác; mục đã sửa sau lần nhập (kể cả đổi tiêu đề / tóm tắt bài học ở tab Mục) thì hỏi lại trước khi ghi đè; ảnh chụp > 8 MB thì lần đó "quá lớn để hoàn tác".
 
 ## 7. Đo chất lượng (Phase 3)
 

@@ -9,7 +9,7 @@
 | Khách (`visitor`) | `auth.uid() is null` (role `anon`) | Không có phiên. |
 | Ẩn danh (`anonymous`) | `auth.uid()` có, `(auth.jwt() ->> 'is_anonymous')::boolean = true` | Tạo bằng `signInAnonymously()` **chỉ khi** khách mở khoá không gian có mật khẩu. Không có dòng `profiles`. |
 | Thành viên (`member`) | Đã đăng nhập, không ẩn danh, `profiles.role = 'member'`, `profiles.disabled = false` | Có tài khoản theo hai đường: admin tạo, hoặc tự đăng ký bằng **mã mời** (mục 6.1). |
-| Biên tập viên (`editor`, Phase 6) | `profiles.role = 'editor'` | |
+| Biên tập viên (`editor`, Phase 6) | `is_editor()`: `profiles.role = 'editor'`, `disabled = false`, JWT không ẩn danh | Admin tạo bằng `admin-users` (chọn vai trò "Biên tập viên") hoặc đổi vai trò. Tạo được không gian; sửa không gian mình sở hữu hoặc được mời cùng sửa (mục 8, D-36). Không vào được người dùng / mã mời / cài đặt site. |
 | Admin (`admin`) | `profiles.role = 'admin'` | Phong bằng SQL trực tiếp trên DB (`npm run db -- sql`, D-27). Không có đường nào trong app để tự phong (giống shiftboard). |
 
 Hàm trợ giúp (đều `stable`, `security definer`, `set search_path = ''`):
@@ -21,6 +21,9 @@ public.is_account()        returns boolean -- đăng nhập thật, không ẩn 
 public.can_view_space(space_id uuid)  returns boolean
 public.can_edit_space(space_id uuid)  returns boolean
 public.can_view_item(item_id uuid)    returns boolean
+public.is_editor()                    returns boolean -- Phase 6 (011)
+public.can_create_space()             returns boolean -- is_admin() or is_editor()
+public.can_manage_space(space_id uuid) returns boolean -- Phase 6: admin hoặc editor chủ không gian
 ```
 
 ## 2. Mức truy cập của không gian
@@ -74,6 +77,13 @@ $$;
 
 `can_edit_space(space_id)` = `is_admin()`. Từ Phase 6: hoặc (`role = 'editor'` và là `owner_id` hoặc có `space_members.role = 'editor'`).
 
+Từ migration 011 (Phase 6, D-36) có hai bậc quyền sửa:
+
+- `can_edit_space(id)` = `is_admin()` hoặc (`is_editor()` và (là `owner_id` hoặc có `space_members.role = 'editor'`)). Sửa nội dung: mục, quiz, bài học, ảnh, file, thông tin chung của không gian.
+- `can_manage_space(id)` = `is_admin()` hoặc (`is_editor()` và là `owner_id`). Thêm quyền đổi mức truy cập (`visibility`, `listed`, `status`, `members_skip_password`, `grant_ttl`), đặt mật khẩu, xuất bản, xoá hẳn, quản lý thành viên, tạo mã mời gắn không gian.
+
+`is_editor()` đọc vai trò mỗi lần gọi, nên hạ vai trò hoặc khoá tài khoản là mất quyền ngay, kể cả khi JWT còn hạn.
+
 ## 3. Mở khoá bằng mật khẩu
 
 ### 3.1 Vì sao làm thế này
@@ -119,21 +129,24 @@ Khách gõ mật khẩu ở trang khoá
 
 ### 4.1 Đọc
 
-| Dữ liệu | Khách | Ẩn danh | Thành viên | Admin |
-| --- | --- | --- | --- | --- |
-| Siêu dữ liệu không gian `public` / `password` / `members` đã xuất bản | ✅ | ✅ | ✅ | ✅ |
-| Siêu dữ liệu không gian `private` hoặc nháp | ❌ | ❌ | ❌ | ✅ |
-| Nội dung không gian `public` | ✅ | ✅ | ✅ | ✅ |
-| Nội dung không gian `password` | ❌ | 🔑 | 🔑 (hoặc ✅ nếu `members_skip_password`) | ✅ |
-| Nội dung không gian `members` | ❌ | ❌ | ✅ | ✅ |
-| Nội dung không gian `private` | ❌ | ❌ | ❌ | ✅ |
-| Mục nháp trong không gian xuất bản | ❌ | ❌ | ❌ | ✅ |
-| `space_secrets` | ❌ | ❌ | ❌ | ❌ (chỉ qua RPC) |
-| `space_grants` | ❌ | của mình | của mình | ✅ |
-| `profiles` | ❌ | ❌ | của mình | ✅ |
-| Lượt làm bài, tiến độ (Phase 5) | ❌ | ❌ | của mình | ✅ từng người (D-20) |
-| `invite_codes`, `invite_redemptions` | ❌ | ❌ | ❌ | ✅ |
-| `site_settings` công khai (tên, mô tả) | ✅ | ✅ | ✅ | ✅ |
+| Dữ liệu | Khách | Ẩn danh | Thành viên | Editor (P6) | Admin |
+| --- | --- | --- | --- | --- | --- |
+| Siêu dữ liệu không gian `public` / `password` / `members` / `restricted` đã xuất bản | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Siêu dữ liệu không gian `private` hoặc nháp | ❌ | ❌ | ❌ | 🗂 | ✅ |
+| Nội dung không gian `public` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Nội dung không gian `password` | ❌ | 🔑 | 🔑 (hoặc ✅ nếu `members_skip_password`) | như thành viên; ✅ nếu 🗂 | ✅ |
+| Nội dung không gian `members` | ❌ | ❌ | ✅ | ✅ | ✅ |
+| Nội dung không gian `restricted` (P6) | ❌ | ❌ | khi có trong `space_members` | khi có trong `space_members` hoặc 🗂 | ✅ |
+| Nội dung không gian `private` | ❌ | ❌ | ❌ | 🗂 | ✅ |
+| Mục nháp trong không gian xuất bản | ❌ | ❌ | ❌ | 🗂 | ✅ |
+| `space_secrets` | ❌ | ❌ | ❌ | ❌ (chỉ qua RPC) | ❌ (chỉ qua RPC) |
+| `space_grants` | ❌ | của mình | của mình | của mình + của không gian mình quản lý (`can_manage_space`) | ✅ |
+| `space_members` (P6) | ❌ | ❌ | dòng của mình | dòng của mình; danh sách đầy đủ qua `list_space_members` khi 🗂 (không thấy email, vai trò tài khoản, trạng thái khoá) | ✅ (có email) |
+| `profiles` | ❌ | ❌ | của mình | của mình | ✅ |
+| Lượt làm bài, tiến độ (Phase 5) | ❌ | ❌ | của mình | của mình; thống kê **tổng hợp** của quiz 🗂, không thấy từng người làm (D-36) | ✅ từng người (D-20) |
+| `annotations`: dấu trang, tô sáng, ghi chú (Phase 6) | ❌ (khách lưu trên máy) | ❌ | của mình, chỉ khi còn xem được mục | như thành viên | của mình; **không** đọc của người khác (D-39) |
+| `invite_codes`, `invite_redemptions` | ❌ | ❌ | ❌ | ❌ | ✅ |
+| `site_settings` công khai (tên, mô tả) | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 "Nội dung" gồm: `items`, `quizzes`, `quiz_sections`, `questions`, `lessons`, `item_files`, `assets`, và file trong bucket `content`.
 
@@ -143,6 +156,12 @@ Khách gõ mật khẩu ở trang khoá
 | --- | --- | --- | --- | --- | --- |
 | Tạo không gian | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Sửa / xoá không gian, đặt mật khẩu | ❌ | ❌ | ❌ | 🗂 | ✅ |
+| Sửa thông tin chung của không gian (P6) | ❌ | ❌ | ❌ | 🗂 (chủ hoặc cùng sửa) | ✅ |
+| Đổi `deleted_at` trực tiếp (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`; chỉ qua RPC thùng rác của 015, quyền do RPC đó quyết) | ✅ |
+| Đổi mức truy cập, `listed`, đặt mật khẩu, xuất bản, xoá hẳn (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
+| Đổi `owner_id`, `sort_order`, thứ tự không gian (P6) | ❌ | ❌ | ❌ | ❌ (`forbidden_field`) | ✅ |
+| Thêm / đổi vai trò / gỡ thành viên không gian (P6) | ❌ | ❌ | ❌ | chỉ chủ không gian | ✅ |
+| Tạo mã mời gắn không gian (P6) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Tạo / sửa / xoá mục, câu hỏi, bài học, file | ❌ | ❌ | ❌ | 🗂 | ✅ |
 | Gọi `unlock_space` | ❌ (phải có phiên) | ✅ | ✅ | ✅ | ✅ |
 | Sửa `profiles.display_name` của mình | ❌ | ❌ | ✅ | ✅ | ✅ |
@@ -151,19 +170,24 @@ Khách gõ mật khẩu ở trang khoá
 | Tạo / thu hồi mã mời | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Tự đăng ký bằng mã mời | ✅ (có mã hợp lệ) | — | — | — | — |
 | Ghi lượt làm bài (Phase 5) | ❌ | ❌ | của mình | của mình | của mình |
+| Ghi `annotations` (Phase 6) | ❌ | ❌ | của mình, mục xem được; xoá qua `delete_my_annotations` kể cả khi đã mất quyền | như thành viên | như thành viên |
 | Sửa `site_settings` | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-## 5. Storage
+## 5. File (Cloudflare R2, D-28)
 
-| Bucket | Công khai? | Đường dẫn | Đọc | Ghi |
+File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự án. Mọi object nằm dưới tiền tố `studyvault/`; **không bao giờ ghi ra gốc bucket** (bucket dùng chung với dự án khác).
+
+| Vùng | Công khai? | Khoá object | Đọc | Ghi / xoá |
 | --- | --- | --- | --- | --- |
-| `content` | Không | `{space_id}/{item_id}/{uuid}-{tên-file}` (ảnh dùng chung của không gian: `{space_id}/_shared/...`) | `can_view_item` (hoặc `can_view_space` với `_shared`) | `can_edit_space` |
-| `public-media` | Có | `covers/{space_id}/...`, `site/...` | Mọi người | Admin / `can_edit_space` |
+| `content` | Không | `studyvault/content/{space_id}/{item_id}/{uuid}-{tên-file}` (ảnh dùng chung của không gian: `.../{space_id}/_shared/...`) | `can_view_item` (hoặc `can_view_space` với `_shared`), qua `readable_content_objects` | `can_write_content_object` (= `can_edit_space`); xoá: `can_delete_content_object` (cho dọn file của mục / không gian đã xoá) |
+| `public` | Có | `studyvault/public/covers/{space_id}/...`, `studyvault/public/site/...` | Mọi người | `can_write_public_media` (admin / `can_edit_space`) |
 
-- Ảnh bìa nằm ở bucket công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
-- Policy của `content` lấy id từ `storage.foldername(name)`. Ép kiểu `uuid` an toàn: đường dẫn sai dạng thì trả `false`, không ném lỗi.
-- Đọc file riêng tư bằng `createSignedUrl` (hạn ngắn, ví dụ 1 giờ) hoặc `download()` bằng phiên hiện tại. Cả hai đều đi qua RLS của Storage.
-- Giới hạn bucket: `content` 50 MB/file, MIME cho phép: `application/pdf`, `image/*`, `text/html`, `text/markdown`. `public-media` 5 MB, chỉ `image/*`.
+- Quyền vẫn quyết ở Postgres: Edge Function `files` gọi các hàm trên bằng JWT của người dùng (không dùng `service_role` để kiểm quyền), được `true` mới ký URL presigned bằng khoá R2 (biến môi trường của function, không bao giờ tới trình duyệt).
+- Đọc file riêng tư: `files` action `sign-download` nhận tối đa 200 đường dẫn, trả URL hạn 1 giờ. Đẩy file: `sign-upload` trả URL PUT hạn 10 phút, đã khoá `Content-Type` và kiểm kích thước. Xoá: `delete`.
+- URL đi qua Worker `studyvault-files` (`https://stvfiles.daongochuy.qzz.io`): `/o/<khoá>?X-Amz-*` chuyển nguyên request đã ký sang R2 và thêm CORS cho tên miền frontend và Deploy Preview; Worker từ chối khoá ngoài `studyvault/content|public`, khoá có `..` hoặc mã hoá lạ, request không có chữ ký. `/public/<đường dẫn>` cho ảnh công khai: Worker tự ký, cache ở edge, `Cache-Control: immutable` (tên file luôn có uuid nên không cần xoá cache).
+- Hàm đường dẫn (`valid_file_path`, `path_uuid`) chỉ nhận uuid chuẩn chữ thường; đường dẫn sai dạng trả `false`, không ném lỗi.
+- Ảnh bìa nằm ở vùng công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
+- Giới hạn: `content` 50 MB/file, MIME cho phép: `application/pdf`, `image/*` (png, jpeg, webp, gif, avif), `text/html`, `text/markdown`. `public` 5 MB, chỉ ảnh. Trang HTML tải qua Worker có header `Content-Security-Policy: sandbox`.
 
 ## 6. Quản lý tài khoản
 
@@ -198,3 +222,39 @@ Supabase Auth phải **bật** "Allow new users to sign up", vì đăng nhập �
 6. **Ẩn danh không phải thành viên.** Mọi chỗ cần "đã đăng nhập" phải dùng `is_account()`, đừng dùng `auth.uid() is not null`.
 6b. **Đăng ký đang bật ở Supabase Auth** (mục 6.1). Đừng tắt "Allow new users to sign up" vì sẽ hỏng luôn đăng nhập ẩn danh. Đừng đọc vai trò từ `user_metadata`.
 7. Test RLS bằng **pgTAP** cho toàn bộ ma trận ở mục 4 (xem [testing-strategy](../plan/testing-strategy.md)). Đây là điều kiện để đóng Phase 1.
+
+## 8. Biên tập viên và thành viên không gian (Phase 6, migration 011, D-36)
+
+### 8.1 Hai bậc quyền sửa
+
+| | Chủ không gian (editor, `owner_id`) | Người cùng sửa (`space_members.role = 'editor'`, tài khoản phải là editor) | Admin |
+| --- | --- | --- | --- |
+| Mục, quiz, bài học, ảnh, file, thông tin chung | ✅ | ✅ | ✅ |
+| Đổi `deleted_at` trực tiếp bằng UPDATE | ❌ (chỉ qua RPC thùng rác, migration 015) | ❌ | ✅ |
+| Mức truy cập, `listed`, `status`, `members_skip_password`, `grant_ttl` | ✅ | ❌ (`forbidden_field`) | ✅ |
+| `set_space_password`, `publish_space`, xoá hẳn | ✅ | ❌ (`forbidden`) | ✅ |
+| `add_space_member`, `set_space_member_role`, `remove_space_member` | ✅ | ❌ | ✅ |
+| Xem danh sách thành viên (`list_space_members`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (không có email, `account_role`, `disabled`) | ✅ (có đủ) |
+| `owner_id`, `sort_order`, `reorder_spaces` | ❌ | ❌ | ✅ |
+
+Editor chỉ cùng sửa được khi tài khoản **vẫn** là editor: hạ về `member` thì dòng `space_members.role = 'editor'` còn đó nhưng `can_edit_space` trả `false`; nâng lại là có quyền lại.
+
+### 8.2 Trigger `check_space_row` (thay bản của 003)
+
+Áp dụng khi người gọi đi qua API (`is_api_caller()`) và không phải admin:
+
+- **INSERT**: `id := gen_random_uuid()` (không tạo lại được không gian trùng id một không gian đã xoá hẳn để mở file R2 còn sót dưới tiền tố `<space_id>/`), `owner_id := auth.uid()`, `sort_order := 0`, `deleted_at`, `published_at` := null, `password_version := 0`, bất kể client gửi gì. `INSERT … RETURNING` đọc được dòng vừa tạo nhờ nhánh `owner_id = auth.uid()` của `spaces_select`.
+- **UPDATE**: đổi `id`, `owner_id`, `sort_order` → `forbidden_field` (42501). Đổi `deleted_at` chỉ được khi cờ phiên `studyvault.trash_rpc = 'on'` (RPC thùng rác đặt). `published_at` giữ nguyên giá trị cũ. Đổi cột truy cập mà không có `can_manage_space` → `forbidden_field`.
+
+### 8.3 Mức `restricted` và thành viên
+
+- Chỉ tài khoản có dòng trong `space_members` (vai trò `viewer` hoặc `editor`) xem được nội dung không gian `restricted` đã xuất bản. Người ngoài đã đăng nhập thấy trang khoá lý do `not_invited`; khách thấy nút đăng nhập.
+- Thêm thành viên bằng email tài khoản (`add_space_member`): không có tài khoản đang hoạt động → `not_found` (không tạo lời mời treo); thêm vai trò `editor` cho tài khoản không phải editor → `not_editor_account`; email của chủ → `is_owner`. Chủ không gian luôn có quyền ngầm, không gỡ được (`owner_implicit`).
+- Gỡ thành viên là mất quyền ngay; tiến độ học (`attempts`, `question_stats`, `lesson_progress`) của họ vẫn giữ.
+- **Mã mời gắn không gian**: `invite_codes.space_id` (admin chọn khi tạo mã, `create_invite` 5 tham số). Ai đăng ký bằng mã đó được trigger `invite_redemptions_join_space` thêm vào `space_members` với vai trò `viewer`. Không gian bị xoá hẳn thì `space_id` về null, mã vẫn dùng để đăng ký được.
+
+### 8.4 Trang quản trị cho editor
+
+- `/admin` cần editor hoặc admin; editor vào `/admin` được chuyển tới `/admin/spaces`. `/admin/users`, `/admin/invites`, `/admin/settings` chỉ admin (người khác thấy 404). `/admin/import` dùng chung cho admin và editor (thay phần "chỉ admin" của D-30).
+- Danh sách không gian của editor đọc qua `list_editable_spaces()` (`security invoker`, nên RLS quyết định); không gian cùng sửa có nhãn riêng.
+- Tab "Thành viên" (`?tab=members`) hiện cho người sửa được; chỉ chủ và admin thấy ô thêm, đổi vai trò, gỡ. Tab "Truy cập" với người cùng sửa hiện ở dạng chỉ đọc kèm ghi chú.

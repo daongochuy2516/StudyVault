@@ -12,34 +12,36 @@ Phân tích hai trang trên `daongochuy2516.github.io` (clone tại `D:\daongoch
 
 ### Danh sách đối chiếu tính năng
 
-| # | Tính năng ở `trietgk1` | StudyVault | Mã |
-| --- | --- | --- | --- |
-| L1 | Chọn bộ câu hỏi (từng phần hoặc tất cả) | Chọn phần, chọn nhiều | F-30 |
-| L2 | Chế độ Luyện tập (biết đúng sai ngay, bỏ qua được) | Giữ + hiện giải thích | F-31 |
-| L3 | Chế độ Thi thử (làm hết rồi nộp, xem điểm và đáp án) | Giữ | F-32 |
-| L4 | Số câu 20/40/60/100/Tất cả | Giữ | F-30 |
-| L5 | Khoảng câu (từ câu … đến câu …) | Giữ | F-30 |
-| L6 | Thời gian: không giới hạn / 15 / 30 / 45 / 60 phút | Giữ + mặc định theo quiz | F-30, F-53 |
-| L7 | Trộn thứ tự câu hỏi / trộn đáp án | Giữ | F-30 |
-| L8 | Không trộn đáp án ở câu có `k` | `lockOptions` | F-33 |
-| L9 | Đánh dấu câu ⚑ | Giữ | F-34 |
-| L10 | Câu trước / câu tiếp, nộp bài, xác nhận nộp | Giữ | F-32 |
-| L11 | Phím tắt 1–4 / A–D, Enter / →, ← | Giữ | F-35 |
-| L12 | Danh sách câu (lưới, đã làm / đánh dấu) | Giữ; mobile là bottom sheet | F-34 |
-| L13 | Thống kê trực tiếp khi làm | Giữ | F-36 |
-| L14 | Kết quả: Đúng / Sai / Bỏ trống / Thời gian | Giữ | F-36 |
-| L15 | Làm lại câu sai / Làm lại đề này / Trang chủ | Giữ | F-36 |
-| L16 | Xem lại đáp án, lọc Tất cả / Sai / Bỏ trống / Đúng | Giữ | F-37 |
-| L17 | Kho đáp án theo thứ tự gốc, không trộn | Giữ | F-38 |
-| L18 | Kho đáp án 3 chế độ: Đầy đủ / Chỉ đáp án đúng / Thẻ | Giữ | F-38 |
-| L19 | Đi tới câu (Ctrl K), Enter đi tới, Esc đóng | Giữ | F-39 |
-| L20 | Tìm không dấu (`fold`), tô sáng từ khớp | Giữ (`lib/text.ts`) | F-39 |
-| L21 | Lưu và khôi phục phiên đang làm | Giữ | F-40 |
-| L22 | Lưu tập câu đã sai, xoá được | Giữ; Phase 5 đồng bộ server | F-41 |
-| L23 | Quản lý dữ liệu: dung lượng đã dùng, xoá câu sai, đặt lại tuỳ chọn, xoá toàn bộ | Giữ cho khách; thành viên quản lý ở `/me` | F-42 |
-| L24 | Xuất / nhập sao lưu JSON | Giữ cho khách | F-42 |
-| L25 | Sáng / tối / theo hệ thống, chống nháy, hiệu ứng chuyển theme | Giữ | F-120 |
-| L26 | Nút lên đầu trang | Giữ | — |
+| # | Tính năng ở `trietgk1` | StudyVault | Mã | Kiểm (2026-12-21) |
+| --- | --- | --- | --- | --- |
+| L1 | Chọn bộ câu hỏi (từng phần hoặc tất cả) | Chọn phần, chọn nhiều | F-30 | ✅ |
+| L2 | Chế độ Luyện tập (biết đúng sai ngay, bỏ qua được) | Giữ + hiện giải thích | F-31 | ✅ |
+| L3 | Chế độ Thi thử (làm hết rồi nộp, xem điểm và đáp án) | Giữ | F-32 | ✅ |
+| L4 | Số câu 20/40/60/100/Tất cả | Giữ | F-30 | ✅ |
+| L5 | Khoảng câu (từ câu … đến câu …) | Giữ | F-30 | ✅ khoảng câu chỉ hiện / áp dụng khi chọn đúng một phần (số câu đánh lại từ 1 mỗi phần) |
+| L6 | Thời gian: không giới hạn / 15 / 30 / 45 / 60 phút | Giữ + mặc định theo quiz | F-30, F-53 | ✅ |
+| L7 | Trộn thứ tự câu hỏi / trộn đáp án | Giữ | F-30 | ✅ |
+| L8 | Không trộn đáp án ở câu có `k` | `lockOptions` | F-33 | ✅ |
+| L9 | Đánh dấu câu ⚑ | Giữ | F-34 | ✅ |
+| L10 | Câu trước / câu tiếp, nộp bài, xác nhận nộp | Giữ | F-32 | ✅ câu cuối chỉ một nút kết thúc trên mobile |
+| L11 | Phím tắt 1–4 / A–D, Enter / →, ← | Giữ | F-35 | ✅ |
+| L12 | Danh sách câu (lưới, đã làm / đánh dấu) | Giữ; mobile là bottom sheet | F-34 | ✅ |
+| L13 | Thống kê trực tiếp khi làm | Giữ | F-36 | ✅ |
+| L14 | Kết quả: Đúng / Sai / Bỏ trống / Thời gian | Giữ | F-36 | ✅ |
+| L15 | Làm lại câu sai / Làm lại đề này / Trang chủ | Giữ | F-36 | ✅ |
+| L16 | Xem lại đáp án, lọc Tất cả / Sai / Bỏ trống / Đúng | Giữ | F-37 | ✅ mở sẵn bộ lọc Sai (rồi Bỏ trống) như bản cũ |
+| L17 | Kho đáp án theo thứ tự gốc, không trộn | Giữ | F-38 | ✅ |
+| L18 | Kho đáp án 3 chế độ: Đầy đủ / Chỉ đáp án đúng / Thẻ | Giữ | F-38 | ✅ |
+| L19 | Đi tới câu (Ctrl K), Enter đi tới, Esc đóng | Giữ | F-39 | ✅ gõ nhanh số câu + Enter; Enter lặp lại đi qua các phần có cùng số |
+| L20 | Tìm không dấu (`fold`), tô sáng từ khớp | Giữ (`lib/text.ts`) | F-39 | ✅ |
+| L21 | Lưu và khôi phục phiên đang làm | Giữ | F-40 | ✅ |
+| L22 | Lưu tập câu đã sai, xoá được | Giữ; Phase 5 đồng bộ server | F-41 | ✅ luyện tập lưu câu sai ngay khi chấm từng câu |
+| L23 | Quản lý dữ liệu: dung lượng đã dùng, xoá câu sai, đặt lại tuỳ chọn, xoá toàn bộ | Giữ cho khách; thành viên quản lý ở `/me` | F-42 | ✅ dung lượng đo đúng tập dữ liệu mà "Xoá toàn bộ" xoá |
+| L24 | Xuất / nhập sao lưu JSON | Giữ cho khách | F-42 | ✅ tên file theo ngày giờ máy |
+| L25 | Sáng / tối / theo hệ thống, chống nháy, hiệu ứng chuyển theme | Giữ | F-120 | ✅ menu Sáng / Tối / Theo hệ thống cho cả khách; hiệu ứng vòng tròn (bỏ khi giảm chuyển động) |
+| L26 | Nút lên đầu trang | Giữ | — | ✅ |
+
+Kiểm 2026-12-21 bằng Playwright trên bản build thật (375px và 1280px, sáng / tối) với Supabase thử có đúng dữ liệu 1149 câu như prod; lần đầu 21/26 đạt, 9 lỗi tìm được đã sửa và kiểm lại (kịch bản, ảnh trong nhật ký phiên). Kiểm lại trên prod khi có tài khoản admin (không gian nháp `triet-hoc-gk1`).
 
 **Không có ở `trietgk1`, StudyVault thêm:** giải thích đáp án; nhiều loại câu; công thức / ảnh trong đề; đồng bộ nhiều thiết bị; phân quyền; soạn không cần code.
 

@@ -24,13 +24,15 @@
 | `/admin` | Tổng quan | Admin | Lazy chunk |
 | `/admin/spaces` | Danh sách không gian (cả nháp, riêng tư) | Admin | Lọc theo mức truy cập, trạng thái |
 | `/admin/spaces/new` | Tạo không gian | Admin | |
-| `/admin/spaces/:id` | Sửa không gian: tab **Thông tin · Mục · Truy cập · Nguy hiểm** | Admin | |
+| `/admin/spaces/:id` | Sửa không gian: tab **Thông tin · Mục · Ảnh · Truy cập · Nguy hiểm** | Admin | `?tab=`; tab Ảnh: asset dùng cho bài học (P4-06) |
+| `/admin/spaces/:id/lesson/:itemId` | Trình soạn bài học (P4-04, D-34) | Admin | `?view=preview` khi màn hẹp |
 | `/admin/items/:id` | Soạn mục (theo loại) | Admin | Quiz: tab **Câu hỏi · Phần · Cài đặt · Xuất** |
 | `/admin/import` | Wizard nhập bằng AI | Admin | `?item=` |
 | `/admin/users` | Người dùng | Admin | Cột "Đăng ký bằng mã" |
 | `/admin/users/:id` | Chi tiết người dùng: thông tin, khoá / đặt lại mật khẩu, tab **Tiến độ** (Phase 5) | Admin | |
 | `/admin/invites` | Mã mời: tạo, copy link, số lượt đã dùng, ai đã dùng, thu hồi | Admin | |
 | `/admin/settings` | Cài đặt site | Admin | |
+| `/admin/prompts` | Mẫu prompt: sửa thân mẫu, xem trước, so với bản trong code, đặt lại mặc định (P6-08, 08 §3.1) | Admin | `?t=<id>&view=edit\|preview\|diff` |
 | `/help` | Hướng dẫn | Mọi người | Có mục riêng cho admin về nhập bằng AI |
 | `*` | 404 | | Không gian `private` cũng hiện 404 |
 
@@ -72,6 +74,14 @@ Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tậ
 - Desktop: mục lục cố định bên trái, nội dung giữa, công cụ phải (cỡ chữ, theme, tìm).
 - Mobile: mục lục trong bottom sheet (nút nổi), thanh tiến độ đọc mảnh trên cùng.
 - Nhớ vị trí theo heading gần nhất. Mở lại thì hỏi "Đọc tiếp từ *Câu 3*?".
+
+### 3.5b Bài học: trang A4, đọc to, dấu trang (Phase 6, D-39)
+
+- **Dạng trang A4** (P6-13): bài có `layout = 'paged'` (hoặc người đọc bấm nút sách trên thanh công cụ, ≥ 640px) hiện thành các tờ A4 (794 × 1123 px ở 96 dpi, lề 15 mm) trên nền tối, cắt theo dòng `<!-- pagebreak -->` (bỏ qua dòng nằm trong khối code). Tờ thu nhỏ bằng CSS `zoom` cho vừa khung; dưới 640px tờ co giãn theo bề ngang (không thu nhỏ chữ). Lựa chọn nằm trên URL `?layout=paged|flow` (chỉ ghi khi khác mặc định của bài, giữ `#heading`). Id heading vẫn là slug của cả bài (heading trùng tên ở hai tờ ra `h-x` / `h-x-1`), nên mục lục, dấu trang, nhớ vị trí và link `#` không đổi giữa hai dạng. Link tham chiếu (`[chữ][nhãn]`) và chú thích (`[^1]`) định nghĩa ở tờ khác vẫn hoạt động: mỗi tờ kèm mọi định nghĩa của bài; chú thích hiện ở cuối tờ dùng nó, đánh số lại từ 1 mỗi tờ (như sách in), id chú thích từ tờ 2 có tiền tố theo tờ. Dưới 640px nút sách trên thanh công cụ bị ẩn (hết chỗ): bài có ngắt trang có nút "Dạng trang A4" ngay dưới tiêu đề.
+- **Hai tờ cạnh nhau**: nút tuỳ chọn chỉ hiện ở ≥ 1280px, lưu trong pref đọc của máy.
+- **In / Lưu PDF**: nút trên thanh dạng trang gọi `window.print()`; `@media print` đặt `@page { size: A4; margin: 15mm }`, mỗi tờ một trang giấy (`break-after: page`, tờ cuối thì không), ẩn thanh công cụ / mục lục / nút nổi, bỏ `zoom`, bỏ viền và bóng.
+- **Đọc to** (P6-15): nút loa trên thanh công cụ (chỉ hiện khi trình duyệt có Web Speech). Đọc từ heading đang xem, câu đang đọc được tô bằng CSS Custom Highlight (trình duyệt cũ: thuộc tính dự phòng). Thanh "Đọc to" có phát / tạm dừng / đọc lại từ đầu, tốc độ 0.75–2× (lưu trong pref), dừng. Chọn giọng `vi-VN` (ưu tiên giọng cục bộ); không có giọng tiếng Việt thì báo một dòng và vẫn đọc bằng giọng mặc định. Bỏ qua khối code, nút, icon; công thức đọc bằng `aria-label`; ảnh đọc `alt`; khối `details` đóng chỉ đọc tiêu đề. Ẩn tab hoặc lỗi máy đọc là dừng nhưng giữ thanh, nút "Đọc tiếp" đọc lại từ câu đang đọc; đổi tốc độ lúc tạm dừng thì áp khi đọc tiếp. Đổi dạng trang / liền mạch, chuyển sang bài khác, hoặc nội dung bài đổi là tắt đọc.
+- **Dấu trang** (P6-17): bài học đánh dấu theo heading đang xem (tên = chữ heading, hoặc "Đầu bài"); PDF đánh dấu theo trang. Nút đánh dấu trên thanh công cụ (PDF dưới 640px: nằm trong hộp danh sách để thanh không tràn 375px), hộp "Dấu trang" liệt kê theo thứ tự trong bài, bấm để nhảy, xoá từng cái. Heading đã bị đổi tên / xoá thì mở đầu bài kèm một dòng báo; trang vượt quá số trang thì về trang cuối. Tài khoản lưu trên server (bảng `annotations`, chỉ chính chủ thấy); khách lưu trên máy (localStorage), không đồng bộ. Lúc còn đang đọc phiên đăng nhập, nút dấu trang bị khoá (chưa biết là khách hay tài khoản: không hiện dấu trang trên máy, không ghi nhầm chỗ). Danh sách mọi dấu trang của tôi (`my_bookmarks`) dành cho trang /me của W9.
 
 ### 3.6 PDF
 

@@ -10,11 +10,11 @@
  │ Auth      email/mật khẩu · phiên ẩn danh · Turnstile CAPTCHA│
  │ Postgres  bảng + RLS + RPC security definer + trigger       │
  │           pgcrypto (bcrypt) · pg_cron (dọn rác) · FTS       │
- │ Storage   content (riêng tư) · public-media (công khai)     │
- │ Edge Fn   admin-users · (Phase 7) ai-import                 │
+ │ Edge Fn   admin-users · files (ký URL R2) · (P7) ai-import  │
  └─────────────────────────────────────────────────────────────┘
                  ▲
  Netlify: phục vụ dist/ + _redirects (SPA) + header bảo mật
+ Cloudflare R2 (tiền tố studyvault/) ◄── Worker stvfiles (CORS, cache ảnh công khai), D-28
 ```
 
 Không có server riêng. Giống shiftboard: **SPA React + Supabase**. Mọi luật có tính bảo mật nằm ở Postgres. Edge Function chỉ dùng cho việc cần `service_role` (quản lý tài khoản) hoặc cần bí mật phía máy chủ (khoá Claude API ở Phase 7).
@@ -121,7 +121,7 @@ Form → mutation hook → api/*.ts → supabase → Postgres (RLS + trigger)
 ```
 
 - Thao tác nhiều bước phải nguyên vẹn (lưu cả quiz nhập từ AI, sắp xếp lại thứ tự) thì làm **một RPC** chạy trong một transaction: `import_quiz(item_id, payload jsonb, mode)`, `reorder_items(space_id, ids uuid[])`. Không gọi 300 lần insert từ client.
-- Upload file: client upload thẳng lên Storage (RLS kiểm tra `can_edit_space`) → sau đó gọi RPC ghi siêu dữ liệu. File mồ côi (upload xong mà không ghi siêu dữ liệu) được job dọn hằng tuần.
+- Upload file: client xin URL ký từ Edge Function `files` (kiểm `can_write_content_object` bằng JWT người gọi) → PUT thẳng lên R2 qua Worker `stvfiles` → gọi RPC ghi siêu dữ liệu (D-28). File mồ côi (upload xong mà không ghi siêu dữ liệu, hoặc còn lại sau khi xoá cứng mục / không gian) được job dọn hằng tuần: so object R2 trong khu `content` với **cả** `item_files.storage_path` lẫn `assets.storage_path`.
 
 ### 4.3 Trạng thái phía client
 
@@ -165,10 +165,11 @@ Câu hỏi được tham chiếu bằng `question.id` (uuid) cộng số thứ t
 
 ## 7. Hiển thị nội dung người dùng soạn
 
-- Markdown luôn qua `rehype-sanitize` với schema cho phép thêm class của KaTeX/Shiki. Không bao giờ `dangerouslySetInnerHTML` với nội dung chưa lọc.
-- Ảnh `asset:ten-file.png` được thay bằng signed URL (lấy theo lô bằng `createSignedUrls`, cache tới gần hết hạn).
-- Mục `html` hiển thị trong `<iframe sandbox="allow-scripts allow-popups allow-modals">`, **không có `allow-same-origin`**: script trong trang không đọc được phiên Supabase hay `localStorage` của app. Trang cũ dùng `localStorage` riêng thì sẽ không lưu được giữa các lần mở. Chấp nhận, hoặc chuyển trang đó sang bài học (xem [legacy-migration](../plan/legacy-migration.md)).
-- Cách nạp nội dung: bản đầu dùng `srcdoc`. Nhưng `srcdoc` và `blob:` **thừa hưởng CSP của app**, nên trang có script inline (như `nmthck1`) sẽ bị chặn. Nếu thử ở P4-17 thấy vướng thì iframe trỏ tới **origin riêng**: một site Netlify thứ hai chỉ có trang loader tĩnh với CSP riêng, nhận HTML qua `postMessage` rồi ghi vào tài liệu (rủi ro R-05).
+- Markdown luôn qua `rehype-sanitize` với schema cho phép thêm class của KaTeX/Shiki. Không bao giờ `dangerouslySetInnerHTML` với nội dung chưa lọc (SVG Mermaid qua DOMPurify trước). HTML thô (chỉ thẻ trong danh sách cho phép, 07 §2.3) cần `rehype-raw` + parse5: chunk riêng, chỉ tải khi bài có thẻ HTML; quiz không bao giờ tải.
+- Id heading chỉ gắn ở trình đọc bài học (`<Markdown headingIds>`), dạng `h-<slug>` với slug lấy từ `listHeadings` của `src/formats/svlf.ts` (cùng nguồn với `toc` đã lưu). Tiền tố `h-` bắt buộc: id trần như `turnstile`, `root` thành biến cùng tên trên `window` (DOM clobbering). Mục lục dựng link bằng `headingId(slug)` của `src/lib/slug.ts`. Mô tả không gian, ghi chú link không có id heading.
+- Ảnh `asset:ten-file.png` được thay bằng signed URL (lấy theo lô, cache tới gần hết hạn).
+- Mục `html` hiển thị trong `<iframe sandbox="allow-scripts allow-popups allow-modals allow-forms">`, **không có `allow-same-origin`**: script trong trang không đọc được phiên Supabase hay `localStorage` của app. Trang cũ đọc `localStorage` / `sessionStorage` thì loader chèn trước một kho trong bộ nhớ (origin mờ ném SecurityError, làm chết cả script): trang chạy được, chỉ không lưu được giữa các lần mở.
+- Cách nạp: `srcdoc` / `blob:` **thừa hưởng CSP của app** nên script inline (như `nmthck1`) bị chặn. Vì vậy iframe trỏ tới **origin riêng** `stvsandbox` (Worker `workers/sandbox`, D-31): trang loader có CSP riêng (script inline được, `connect-src 'none'`), nhận HTML qua `postMessage` có nonce rồi ghi vào iframe con sandbox. Chưa cấu hình `VITE_SANDBOX_ORIGIN` thì lùi về `srcdoc` kèm cảnh báo (rủi ro R-05).
 
 ## 8. Môi trường
 
@@ -197,3 +198,27 @@ Biến môi trường (Netlify + `.env.local`):
 - Quiz 1000+ câu: lưới điều hướng ảo hoá (chỉ vẽ ô trong khung nhìn) nếu đo thấy chậm trên điện thoại tầm trung.
 - Ảnh bài học: nén/resize ở client trước khi upload (giới hạn 2000px, WebP).
 - Index: `spaces(slug)`, `items(space_id, sort_order)`, `questions(quiz_id, section_id, sort_order)`, `space_grants(user_id, space_id)`, GIN cho FTS (Phase 6).
+
+## 10. Thẻ OG cho link chia sẻ (P6-21, D-41)
+
+SPA chỉ có một `index.html`, bot xem trước link không chạy JS nên không thấy tiêu đề không gian. Netlify Edge Function `og` (`netlify/edge-functions/og.ts`; đường dẫn `/s/*` và `onError: 'bypass'` khai báo trong `export const config` của file, không khai báo trong `netlify.toml`) chạy **trước** luật SPA:
+
+```
+bot (UA facebookexternalhit / Facebot / Zalo / Twitterbot / Slackbot / Discordbot /
+     TelegramBot / LinkedInBot / WhatsApp / Applebot / SkypeUriPreview), chỉ GET
+     (trừ trình duyệt trong app Zalo: UA có Zalo android/ · Zalo iOS/ · ZaloTheme/ · ZaloLanguage/)
+  ├─ context.next()  ──► index.html (song song)
+  ├─ POST rest/v1/rpc/space_access {p_slug}        ┐ cùng một AbortController 1500 ms,
+  ├─ GET  rest/v1/site_settings (cache 5 phút)      │ publishable key làm apikey,
+  └─ GET  rest/v1/items?space_id&slug&status=published (chỉ /s/:space/:item, sau space_access) ┘
+  → giàu khi reason = ok + visibility = public + status = published; còn lại thẻ chung của site
+  → thay <title>, meta description; thêm og:* + twitter:card summary_large_image trước </head>
+người dùng / bot tìm kiếm / HEAD → trả undefined (Netlify đi tiếp, không tốn lượt gọi API,
+  kiểm trước cả khi đọc biến môi trường)
+```
+
+- Logic thuần ở `src/lib/og/core.ts` (không import gì; edge function import bằng đường dẫn tương đối có đuôi `.ts`). `netlify/` nằm ngoài `include` của `tsc -b` nhưng `og.ts` vẫn được kiểm kiểu và chạy thử qua `src/lib/og/edge.test.ts` (import nó, giả `Netlify.env`); Vitest kiểm `core.ts` với fetch giả, `tests/e2e/og.spec.ts` kiểm hợp đồng với Supabase local có seed.
+- Dữ liệu từ API không qua zod (file không được import gì): kiểm dạng bằng tay (`parseSpaceAccess`, `parseItem`, `parseSiteSettings`); sai dạng coi như lỗi.
+- Lỗi bất kỳ (mạng, quá giờ, HTTP ≠ 2xx, JSON sai dạng): trả nguyên trang, không thêm thẻ. `site_settings` lỗi thì dùng tên mặc định "StudyVault" (không cache giá trị mặc định). Mục không có / nháp, hoặc đoạn mục sai dạng (vd. `/s/triet-hoc/Giao_Trinh`): dùng thẻ của không gian. Lỗi ngoài dự kiến thoát khỏi hàm: `onError: 'bypass'` cho Netlify phục vụ trang như không có hàm.
+- Cache `Map` trong bộ nhớ của isolate: kết quả tra cứu theo slug (`space` hoặc `space/item`) 5 phút, tối đa 500 mục (bỏ mục hết hạn rồi mục cũ nhất); cài đặt site 5 phút. Header `Cache-Control` của trang giữ nguyên; bỏ `Content-Length`, `ETag` vì thân đã đổi.
+- `og:image`: bìa không gian (khu `public` của R2 qua Worker stvfiles) → `site_settings.og_image_path` → `/icons/og-default.png` (1200×630, kèm `og:image:width/height`). Ảnh mặc định giữ dưới 200 KB (WhatsApp bỏ ảnh quá ~300 KB; Vitest kiểm). `og:url`: thẻ giàu dựng lại từ slug chuẩn (chữ thường); thẻ chung dùng nguyên pathname của request.

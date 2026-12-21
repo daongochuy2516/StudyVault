@@ -45,6 +45,16 @@ Giới hạn (kiểm tra lại số liệu hiện hành, vì nhà cung cấp hay
 
 Header bảo mật: xem [10 §2](../baseline/10-security-and-privacy.md#2-header-và-csp-netlify). File băm (`/assets/*`) đặt `Cache-Control: public, max-age=31536000, immutable`; `index.html` không cache.
 
+### 2.1 Edge Function `og` (thẻ OG, P6-21, D-41)
+
+- Mã: `netlify/edge-functions/og.ts` (chỉ nối biến môi trường) + `src/lib/og/core.ts` (toàn bộ logic, không import gì, Vitest kiểm). Khai báo ngay trong `og.ts` (`export const config = { path: '/s/*', onError: 'bypass' }`), không thêm khối `[[edge_functions]]` vào `netlify.toml`. `onError: 'bypass'`: hàm lỗi bất ngờ thì Netlify phục vụ trang như không có hàm (mặc định "fail" sẽ ra trang lỗi cho mọi người). Netlify tự bundle khi build, không có bước deploy riêng.
+- **Biến môi trường (việc của chủ dự án):** trong UI Netlify, `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` phải có scope **Functions** ngoài **Builds** (Site configuration → Environment variables → sửa từng biến → Scopes), cho cả Production lẫn Deploy Preview. Thiếu biến thì hàm không làm gì: trang vẫn chạy, chỉ không có thẻ OG.
+- Chỉ đọc prod bằng publishable key như khách, nên Deploy Preview dùng chung prod vẫn an toàn (D-19).
+- Kiểm sau khi deploy: `curl -s -A "facebookexternalhit/1.1" https://<site>/s/<slug-public> | grep og:` (phải có `og:title` là tên không gian); cùng lệnh với slug `password` / `members` / `private` phải chỉ ra tên site. Rồi dán link vào [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) hoặc gửi thử qua Zalo. Không có `og:` nào: xem log Edge Function trong UI Netlify (dòng `[og] …`) và scope của biến.
+- Đổi tên / mô tả / bìa không gian: thẻ xem trước cập nhật sau tối đa 5 phút (cache trong bộ nhớ của hàm), còn Facebook / Zalo tự cache lâu hơn (dùng Sharing Debugger → "Scrape again").
+- Trình duyệt trong app Zalo (UA có `Zalo android/`, `Zalo iOS/`, `ZaloTheme/`, `ZaloLanguage/`) được coi là người dùng, đi thẳng. Sau deploy, xem log Netlify (Edge Functions) lúc gửi link qua Zalo: nếu bot xem trước của Zalo không có thẻ OG, kiểm UA thật của nó và sửa `CRAWLER_RE` / `IN_APP_BROWSER_RE` trong `src/lib/og/core.ts`.
+- Ảnh mặc định `public/icons/og-default.png` (1200×630, PNG bảng màu ~62 KB; giữ dưới 200 KB vì WhatsApp bỏ ảnh quá ~300 KB, Vitest kiểm). Ảnh riêng cho cả site: `site_settings.og_image_path` (URL `https://`, đường dẫn bắt đầu bằng `/` trong site, hoặc đường dẫn trong khu `public` của R2).
+
 ## 3. Supabase
 
 ### 3.1 Cấu hình cần bật
@@ -55,7 +65,7 @@ Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env
 - SMTP: để giá trị giả ở MVP. Khi cần xác nhận email / tự đặt lại mật khẩu thì điền `SMTP_*` thật rồi mới bật.
 - `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**`, `https://studyvault.netlify.app/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault.netlify.app/**`).
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
-- Storage: hai bucket theo [04 §5](../baseline/04-access-control.md#5-storage) (tạo bằng file migration, không bấm tay).
+- File: Cloudflare R2 dưới tiền tố `studyvault/` (D-28, [04 §5](../baseline/04-access-control.md#5-file-cloudflare-r2-d-28)). Không tạo bucket Supabase Storage. Khoá R2 nằm trong `.env` trên VPS (`STUDYVAULT_R2_*`) và trong secret của Worker `studyvault-files`; cách cài ở `supabase/README.md` §4.
 
 ### 3.2 Quy trình migration (D-17, D-27)
 
@@ -94,7 +104,7 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 | Cái gì | Cách | Tần suất | Giữ |
 | --- | --- | --- | --- |
 | Database | `supabase/selfhost/backup.sh` (cron root trên VPS): `pg_dump -Fc` bằng `supabase_admin` → `/var/backups/studyvault` | Hằng ngày + chạy tay trước mỗi migration / nâng cấp | 14 ngày |
-| Storage | Cùng script: nén `volumes/storage` | Hằng ngày | 14 ngày |
+| File (R2) | R2 bền sẵn (nhiều bản sao trong Cloudflare); không sao lưu theo lịch. Khi cần thì `rclone sync` tiền tố `studyvault/` ra ngoài | Khi cần | Tuỳ |
 | Bản sao ngoài VPS | Chép `/var/backups/studyvault` về máy cá nhân hoặc dịch vụ lưu trữ (`scp`, sau này `rclone`) | Hằng tuần | Vài bản gần nhất |
 | Nội dung quan trọng | Nút "Xuất SVQF / SVLF" cho từng mục | Khi soạn xong một bộ lớn | Tuỳ |
 

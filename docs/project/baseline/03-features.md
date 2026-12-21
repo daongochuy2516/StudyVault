@@ -30,7 +30,7 @@ Mỗi tính năng có mã `F-xx` và phase dự kiến. Phase lấy theo [roadma
 | F-16 | Mục ở trạng thái nháp trong không gian đã xuất bản | M | 1 |
 | F-17 | Nhân bản không gian / mục | C | 6 |
 | F-18 | Xoá mềm (thùng rác 30 ngày) cho không gian và mục | S | 6 |
-| F-19 | Mức `restricted`: chỉ tài khoản được mời vào không gian | S | 6 |
+| F-19 | Mức `restricted`: chỉ tài khoản được mời vào không gian (thêm theo email ở tab Thành viên hoặc mã mời gắn không gian); vai trò `editor` tạo không gian và cùng sửa không gian được mời (D-36) | S | 6 |
 
 ## 3. Quiz: trình làm bài
 
@@ -52,10 +52,10 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-41 | Tập câu đã sai (localStorage cho khách; server cho thành viên ở Phase 5) | M | 2 / 5 |
 | F-42 | Xuất / nhập dữ liệu học ra JSON (cho khách) | S | 2 |
 | F-43 | Loại câu: `single`, `multiple`, `true_false` | M | 2 |
-| F-44 | Loại câu: `short_text` (điền đáp án ngắn, so khớp không dấu) | C | 6 |
+| F-44 | Loại câu: `short_text` (điền đáp án ngắn, so khớp không dấu, không phân biệt hoa thường, gộp khoảng trắng; client và server chấm cùng một luật, bộ mẫu chung trong `supabase/tests/013_srs.test.sql`; câu trả lời ≤ 500 ký tự) | C | 6 |
 | F-45 | Đề, phương án, giải thích hỗ trợ Markdown + KaTeX + ảnh + code | M | 2 |
 | F-46 | Lọc theo thẻ (`tags`) và độ khó | S | 5 |
-| F-47 | Ôn tập ngắt quãng (spaced repetition) cho câu sai | C | 6 |
+| F-47 | Ôn tập ngắt quãng (spaced repetition) cho tài khoản: SM-2 chấm nhị phân trên `question_stats` (D-38); thẻ "Ôn tập đến hạn (N)" ở màn Thiết lập (`?preset=due`), "Lần ôn tới" ở màn kết quả, thẻ "Hôm nay cần ôn" ở `/me` | C | 6 |
 
 ## 4. Quiz: soạn và quản lý
 

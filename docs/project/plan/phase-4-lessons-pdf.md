@@ -12,49 +12,49 @@
 
 | ID | Việc | Chi tiết | Trạng thái |
 | --- | --- | --- | --- |
-| P4-01 | Migration `lessons`, `assets` | RLS; Storage path `content/{space_id}/{item_id}/...` và `_shared/` | ☐ |
-| P4-02 | `formats/svlf.ts` | Tách front matter (YAML) + thân; schema zod; cảnh báo theo [07 §2.4](../baseline/07-content-formats.md#24-kiểm-tra) | ☐ |
-| P4-03 | `Markdown` đầy đủ | Thêm Mermaid (lazy), callout GFM, `<details>`, ảnh `asset:` → signed URL theo lô, nút copy code, anchor heading | ☐ |
-| P4-04 | Trình soạn bài học | CodeMirror chia đôi, cuộn đồng bộ, thanh công cụ nhỏ (đậm, nghiêng, heading, công thức, code, callout, ảnh), lưu nháp tự động (localStorage) + nút Lưu | ☐ |
-| P4-05 | Dán / kéo thả ảnh | Resize (≤ 2000px, WebP) → upload → tạo `assets` → chèn `![](asset:...)` | ☐ |
-| P4-06 | Quản lý asset của không gian | Danh sách, đổi tên (cập nhật tham chiếu?: chỉ cảnh báo nơi đang dùng), xoá | ☐ |
-| P4-07 | Lưu: tính `toc`, `reading_minutes` | | ☐ |
-| P4-08 | Trình đọc | Mục lục (sidebar / bottom sheet), thanh tiến độ, cỡ chữ, độ rộng dòng, theme, tìm trong bài, nhớ vị trí (localStorage), toàn màn hình | ☐ |
-| P4-09 | In | CSS in cơ bản (ẩn khung app, ngắt trang ở `<!-- pagebreak -->`) | ☐ |
+| P4-01 | Migration `lessons`, `assets` | RLS; File R2 (D-28) `studyvault/content/{space_id}/{item_id}/...` và `_shared/`, quyền đã có ở `004_files.sql` | ☑ |
+| P4-02 | `formats/svlf.ts` | Tách front matter (YAML) + thân; schema zod; cảnh báo theo [07 §2.4](../baseline/07-content-formats.md#24-kiểm-tra) | ☑ |
+| P4-03 | `Markdown` đầy đủ | Thêm Mermaid (lazy), callout GFM, `<details>`, ảnh `asset:` → signed URL theo lô, nút copy code, anchor heading | ☑ |
+| P4-04 | Trình soạn bài học | `textarea` + xem trước (D-34): chia đôi từ 1024px, tab Soạn / Xem trước trên URL khi hẹp; cuộn đồng bộ theo heading, thanh công cụ nhỏ (đậm, nghiêng, heading, công thức, code, callout, ảnh), lưu nháp tự động (localStorage) + nút Lưu, chặn rời trang khi chưa lưu, `edit_conflict` → tải bản mới / ghi đè. Route `/admin/spaces/:spaceId/lesson/:itemId` | ☑ |
+| P4-05 | Dán / kéo thả ảnh | Resize (≤ 2000px, WebP) → upload → tạo `assets` → chèn `![](asset:...)` | ☑ |
+| P4-06 | Quản lý asset của không gian | Tab Ảnh của trang sửa không gian (`?tab=assets`): danh sách, đổi tên (chỉ cảnh báo nơi đang dùng, không sửa tham chiếu), xoá | ☑ |
+| P4-07 | Lưu: tính `toc`, `reading_minutes` | Tính ở client khi thân bài đổi; cảnh báo SVLF hiện dưới ô soạn, không chặn lưu | ☑ |
+| P4-08 | Trình đọc | Mục lục (sidebar / bottom sheet), thanh tiến độ, cỡ chữ, độ rộng dòng, theme, tìm trong bài, nhớ vị trí (localStorage), toàn màn hình | ☑ |
+| P4-09 | In | CSS in cơ bản (ẩn khung app, ngắt trang ở `<!-- pagebreak -->`) | ☑ |
 
 ### B. PDF
 
 | ID | Việc | Chi tiết | Trạng thái |
 | --- | --- | --- | --- |
-| P4-10 | Migration `item_files` | RLS | ☐ |
-| P4-11 | Upload PDF | Kiểm MIME + ≤ 50 MB ở client và bucket; `sha256` để báo trùng; đếm trang bằng pdf.js khi upload | ☐ |
-| P4-12 | Trình xem pdf.js | Worker tải lười; trang ảo hoá (chỉ dựng trang gần khung nhìn); phóng to / vừa khung; mục lục (outline); ảnh thu nhỏ; tìm chữ; toàn màn hình; nút tải (theo `allow_download`) | ☐ |
-| P4-13 | Mobile | Cuộn dọc, chụm phóng, thanh công cụ gọn | ☐ |
+| P4-10 | Migration `item_files` | RLS | ☑ |
+| P4-11 | Upload PDF | Kiểm MIME + ≤ 50 MB ở client và bucket; `sha256` để báo trùng; đếm trang bằng pdf.js khi upload | ☑ |
+| P4-12 | Trình xem pdf.js | Worker tải lười; trang ảo hoá (chỉ dựng trang gần khung nhìn); phóng to / vừa khung; mục lục (outline); ảnh thu nhỏ; tìm chữ; toàn màn hình; nút tải (theo `allow_download`) | ☑ |
+| P4-13 | Mobile | Cuộn dọc, chụm phóng, thanh công cụ gọn | ☑ |
 
 ### C. Trang HTML
 
 | ID | Việc | Chi tiết | Trạng thái |
 | --- | --- | --- | --- |
-| P4-15 | Upload `.html` tự chứa | ≤ 10 MB; cảnh báo nếu có tham chiếu file ngoài tương đối (`src="x.js"`) vì sẽ không tải được | ☐ |
-| P4-16 | `HtmlFrame` | Tải nội dung qua phiên hiện tại → `<iframe sandbox="allow-scripts allow-popups allow-modals" srcdoc>` (không `allow-same-origin`); chiều cao đầy khung; nút toàn màn hình | ☐ |
-| P4-17 | Thử CSP + origin sandbox | `srcdoc` thừa hưởng CSP của app nên script inline của `nmthck1` sẽ bị chặn. Dựng site Netlify thứ hai `studyvault-sandbox` (trang loader + CSP riêng), iframe trỏ tới đó, gửi HTML qua `postMessage` (kiểm `origin` hai chiều). Ghi thành `D-xx` | ☐ |
+| P4-15 | Upload `.html` tự chứa | ≤ 10 MB; cảnh báo nếu có tham chiếu file ngoài tương đối (`src="x.js"`) vì sẽ không tải được | ☑ |
+| P4-16 | `HtmlFrame` | Tải nội dung qua phiên hiện tại → `<iframe sandbox="allow-scripts allow-popups allow-modals" srcdoc>` (không `allow-same-origin`); chiều cao đầy khung; nút toàn màn hình | ☑ |
+| P4-17 | Thử CSP + origin sandbox | `srcdoc` thừa hưởng CSP của app nên script inline của `nmthck1` sẽ bị chặn. Dựng site Netlify thứ hai `studyvault-sandbox` (trang loader + CSP riêng), iframe trỏ tới đó, gửi HTML qua `postMessage` (kiểm `origin` hai chiều). Ghi thành `D-xx` | ◐ Worker `studyvault-sandbox` đã deploy (2026-12-21, stvsandbox.daongochuy.qzz.io/loader, CSP sandbox + frame-ancestors đã kiểm); chờ đặt `VITE_SANDBOX_ORIGIN=https://stvsandbox.daongochuy.qzz.io` trên Netlify |
 
 ### D. Nhập bài học bằng AI
 
 | ID | Việc | Chi tiết | Trạng thái |
 | --- | --- | --- | --- |
-| P4-20 | Mẫu `lesson-convert`, `lesson-solve-exam` | [08 §4.5–4.6](../baseline/08-ai-import-assistant.md#45-lesson-convert-chuyển-tài-liệu-thành-bài-học) | ☐ |
-| P4-21 | Wizard nhận SVLF | Bóc khối ```markdown; kiểm tra; liệt kê `asset:` còn thiếu kèm ô upload ngay trong wizard; xem trước bằng trình đọc; lưu vào mục bài học | ☐ |
+| P4-20 | Mẫu `lesson-convert`, `lesson-solve-exam` | [08 §4.5–4.6](../baseline/08-ai-import-assistant.md#45-lesson-convert-chuyển-tài-liệu-thành-bài-học) | ☑ |
+| P4-21 | Wizard nhận SVLF | Bóc khối ```markdown; kiểm tra; liệt kê `asset:` còn thiếu kèm ô upload ngay trong wizard; xem trước bằng trình đọc; lưu vào mục bài học | ☑ |
 | P4-22 | Thử `lesson-solve-exam` với đề `nmthck1` | Ghi vào `ai-template-log.md` | ☐ |
 
 ### E. Test và chuyển dữ liệu
 
 | ID | Việc | Chi tiết | Trạng thái |
 | --- | --- | --- | --- |
-| P4-30 | pgTAP `lessons`, `assets`, `item_files` + Storage | Như ma trận Phase 1 | ☐ |
-| P4-31 | Vitest `svlf.ts`, thay `asset:` | | ☐ |
-| P4-32 | Test sanitize | Danh sách payload XSS (script, `onerror`, `javascript:` link, SVG có script) không chạy | ☐ |
-| P4-33 | Playwright | Mở bài học, mục lục nhảy đúng; mở PDF, sang trang; mở mục HTML | ☐ |
+| P4-30 | pgTAP `lessons`, `assets`, `item_files` + Storage | Như ma trận Phase 1 | ☑ |
+| P4-31 | Vitest `svlf.ts`, thay `asset:` | | ☑ |
+| P4-32 | Test sanitize | Danh sách payload XSS (script, `onerror`, `javascript:` link, SVG có script) không chạy | ☑ |
+| P4-33 | Playwright | Mở bài học, mục lục nhảy đúng; mở PDF, sang trang; mở mục HTML. `tests/e2e/lessons.spec.ts`: admin soạn bài (2 mục `##` + 1 `###`, callout, công thức, code, chèn ảnh) → lưu → xuất bản; khách mở, mục lục nhảy đúng và heading không bị thanh dính che, copy code; mục PDF (tải lên, sang trang, `?page=` giữ qua tải lại); mục HTML trong khung cách ly; wizard nhập bài học SVLF vào bài mới. R2 giả bằng `route` (Supabase local không có khoá R2, e2e không ghi bucket thật); quyền đọc / ghi file vẫn hỏi Postgres thật | ☑ |
 | P4-34 | Chuyển trang cũ | Theo [legacy-migration](legacy-migration.md) bước 2–3 | ☐ |
 
 ## Definition of Done
