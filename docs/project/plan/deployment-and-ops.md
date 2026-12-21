@@ -114,7 +114,7 @@ Local / CI: `local_smtp` (mailpit, cổng 54324) hứng mọi thư; `supabase/co
 
 ### 3.5 Chạy batch E: chấm thi phía server (023–025, D-51..D-57)
 
-Hai bước (D-19: tương thích ngược với frontend đang chạy). Bước 1 = `023_exam_grading`, `024_quiz_paper_assets`, `025_fork_toggle`, Edge Function `files` mới và bản frontend batch E. Bước 2 = một migration riêng (số còn trống lúc gộp, nằm ở nhánh backend `step2-legacy-retire`, không bao giờ lên `main` trước) bỏ hẳn đường đọc đáp án cũ.
+Hai bước (D-19: tương thích ngược với frontend đang chạy). Bước 1 = `023_exam_grading`, `024_quiz_paper_assets`, `025_fork_toggle`, Edge Function `files` mới và bản frontend batch E. Bước 2 = một migration riêng (số còn trống lúc gộp; giữ ngoài backend `main`, ở nhánh `step2-legacy-retire` hoặc chưa commit, tới ngay trước lần migrate của bước 2, vì `db.mjs migrate` chạy mọi file chờ trên `main`) bỏ hẳn đường đọc đáp án cũ.
 
 **Bước 1: chuẩn bị**
 
@@ -156,7 +156,10 @@ Hai bước (D-19: tương thích ngược với frontend đang chạy). Bước
 
 - Đổi số file thành số còn trống tiếp theo (db.mjs từ chối file chờ có số nhỏ hơn file mới nhất đã chạy), gộp vào backend `main`, CI xanh, `npm run db -- migrate`.
 - Nội dung: `get_quiz` cho người không sửa được luôn trả dạng không đáp án (bỏ `ops_touch`); `get_embedded_questions` luôn `answer` / `explanation_md` null; `export_quiz` chỉ người sửa được; `submit_attempt` mode `exam` → `forbidden` `exam_server_only` với mọi quiz (mọi bài thi qua `submit_exam`).
-- Chạy e2e với `E2E_STEP2=1`. Bản PWA cũ còn cache sau bước này hỏng ở trang học quiz tới khi tải lại (PwaUpdater nhắc).
+- Chạy e2e với `E2E_STEP2=1` (`tests/e2e/legacy-retire.spec.ts`: gọi thẳng REST như tab cũ; chỉ chạy trên stack đã có migration bước 2). CI frontend tự đặt `E2E_STEP2=1` khi backend `main` đã có `026_legacy_answer_retire.sql`. Bản PWA cũ còn cache sau bước này hỏng ở trang học quiz tới khi tải lại (PwaUpdater nhắc).
+- Mốc: bước 1 lên prod 2026-12-22 ~02:00, nên sớm nhất 2026-12-24 ~02:00, xem lại `ops_status` ngay trước khi migrate. Bộ đếm bằng 0 trong vài giờ đầu chưa đủ: PWA đã cài mà chưa mở vẫn chạy bundle cũ tới khi người dùng nhận bản cập nhật (`registerType: 'prompt'`).
+- Thực tế (2026-12-22): chạy sớm, khoảng 1 ngày sau bước 1, không đợi đủ 48 giờ. Lý do: bộ đếm `legacy.get_quiz.viewer` vẫn 0 lượt, site chưa có người học nào ngoài chủ dự án, prod chỉ có 1 quiz và không có quiz kín. Rủi ro còn lại: một PWA cũ chưa mở sẽ lỗi ở trang quiz cho tới khi tải lại. Lần sau, khi đã có người dùng thật, vẫn giữ mốc 48 giờ.
+- File: `026_legacy_answer_retire.sql` (P6-33). Không xoá / sửa dữ liệu: lượt thi cũ trong `attempts` và dòng `ops_status` `legacy.get_quiz.viewer` giữ nguyên (bộ đếm thôi tăng vì `get_quiz` không còn ghi). Người sửa được giữ nguyên `get_quiz` / `export_quiz` / thi qua `submit_attempt`; câu nhúng không trả đáp án cho cả người sửa được (trình đọc chấm bằng `check_embedded_answers`, khung xem trước của trang soạn không gọi RPC này). Lượt thi cũ còn trong outbox của bản cũ nhận `forbidden` `exam_server_only` và bị bỏ (không kẹt hàng chờ).
 
 ## 4. VPS và Supabase self-host
 
@@ -192,7 +195,7 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 | Cơ sở dữ liệu: dung lượng, 15 bảng lớn nhất, số dòng | `admin_status()` | — |
 | Lịch chạy định kỳ: lần chạy gần nhất, số lần lỗi 7 ngày | `cron.job` + `cron.job_run_details` | Lần gần nhất lỗi / có lỗi trong 7 ngày |
 | File và hàng đợi dọn R2 | `item_files` / `assets` (tổng byte), `storage_gc_queue` | Có file xoá thử ≥ `storage_gc_max_attempts()` lần vẫn lỗi |
-| Bộ đếm đường cũ (batch E): `legacy.get_quiz.viewer` | `ops_touch` trong `get_quiz` (023) | Còn tăng thì chưa chạy bước 2 (§3.5) |
+| Bộ đếm đường cũ (batch E): `legacy.get_quiz.viewer` | `ops_touch` trong `get_quiz` (023; 026 bỏ, sau bước 2 đứng yên) | Còn tăng thì chưa chạy bước 2 (§3.5) |
 | Thống kê lượt xem: lượt xem hôm nay, có nhận IP không | `ops_status` key `views.ip` / `views.no_ip` (record_view ghi tối đa 5 phút một lần) | Lượt xem gần nhất không có header IP (proxy không chuyển `cf-connecting-ip` / `x-forwarded-for` tới PostgREST): khi đó chỉ đếm lượt xem |
 
 Cập nhật `backup.sh` trên VPS (cùng đợt chạy `021_ops_stats` + `022_lockdown` ở prod): chép `supabase/selfhost/backup.sh` lên `~/workspace/studyvault/backup.sh`, chạy tay một lần (`sudo PROJECT_DIR=… ./backup.sh`) rồi mở `/admin/status` kiểm phần Sao lưu. Bảng chưa có thì bước ghi báo cáo chỉ in cảnh báo, lần sao lưu vẫn xong.

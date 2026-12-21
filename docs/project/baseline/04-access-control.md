@@ -248,7 +248,7 @@ Tắt trên prod cho tới khi có SMTP (cờ `VITE_EMAIL_AUTH_ENABLED` + env `S
 3. **Hàm `security definer` không được nhận id rồi trả dữ liệu mà không kiểm tra quyền.** Mọi RPC đọc nội dung phải tự gọi `can_view_*`.
 4. **View** vượt RLS theo mặc định. View nào cũng phải `with (security_invoker = true)`.
 5. **Đáp án bí mật theo chế độ của quiz** (D-51 thay D-07, migration 023). Quiz cho luyện tập vẫn gửi đáp án về trình duyệt (luyện tập chấm ngay, offline được). Quiz kín (không cho luyện tập) chấm ở server, đáp án chỉ ra sau khi nộp và khi người soạn bật công tắc (§10). Cột `questions.answer` / `explanation_md` đã bị thu quyền đọc với `anon` / `authenticated` (REST, nhúng PostgREST, `/graphql/v1` đều bị chặn): mọi đường đọc đáp án phải là RPC kiểm `quiz_allows` / `quiz_is_secret`. Thêm RPC mới mà trả `answer` thì phải qua cùng luật.
-   - Câu hỏi nhúng trong bài (P6-16, 020, D-46, D-56): `get_embedded_questions` chỉ trả câu khi xem được bài học **và** quiz chứa câu (`can_view_item` cả hai, cùng không gian, quiz không trong thùng rác); câu của quiz kín → `{ref, missing: true}` với người không sửa được. Câu tham chiếu chấm bằng `check_embedded_answers` (≤ 50 câu, không ghi gì, chỉ khi quiz cho luyện tập). Nhúng không mở rộng quyền xem quiz. Bước 2 (sau ≥ 48 giờ) bỏ hẳn đáp án khỏi `get_quiz` / `get_embedded_questions` cho mọi người.
+   - Câu hỏi nhúng trong bài (P6-16, 020, D-46, D-56): `get_embedded_questions` chỉ trả câu khi xem được bài học **và** quiz chứa câu (`can_view_item` cả hai, cùng không gian, quiz không trong thùng rác); câu của quiz kín → `{ref, missing: true}` với người không sửa được. Câu tham chiếu chấm bằng `check_embedded_answers` (≤ 50 câu, không ghi gì, chỉ khi quiz cho luyện tập). Nhúng không mở rộng quyền xem quiz. Bước 2 (`026_legacy_answer_retire`) bỏ hẳn đáp án khỏi `get_embedded_questions` cho mọi người (kể cả người sửa được) và khỏi `get_quiz` cho người không sửa được.
 6. **Ẩn danh không phải thành viên.** Mọi chỗ cần "đã đăng nhập" phải dùng `is_account()`, đừng dùng `auth.uid() is not null`.
 6b. **Đăng ký đang bật ở Supabase Auth** (mục 6.1). Đừng tắt "Allow new users to sign up" vì sẽ hỏng luôn đăng nhập ẩn danh. Đừng đọc vai trò từ `user_metadata`.
 7. Test RLS bằng **pgTAP** cho toàn bộ ma trận ở mục 4 (xem [testing-strategy](../plan/testing-strategy.md)). Đây là điều kiện để đóng Phase 1.
@@ -351,10 +351,10 @@ Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 
 | `get_quiz_content(id, 'edit')` | người sửa được | người sửa được | người sửa được |
 | `start_exam` / `submit_exam` | `forbidden` `mode_not_allowed:exam` | ✅ | ✅ |
 | `submit_attempt` mode `practice` | ✅ | ✅ | `forbidden` `mode_not_allowed:practice` |
-| `submit_attempt` mode `exam` (đường cũ) | `forbidden` `mode_not_allowed:exam` | ✅ (bước 2: `exam_server_only`) | `forbidden` `exam_server_only` |
-| `get_quiz` (đường cũ, ghi `ops_touch('legacy.get_quiz.viewer')`) | đủ đáp án | đủ đáp án (bước 2: không đáp án) | `answer` / `explanation_md` null |
-| `export_quiz` | ✅ | ✅ | `forbidden` `secret_quiz` |
-| Câu nhúng tham chiếu | chấm được | chấm được | `missing` |
+| `submit_attempt` mode `exam` (đường cũ) | `forbidden` `exam_server_only` (026; 023: `mode_not_allowed:exam`) | `forbidden` `exam_server_only` (026) | `forbidden` `exam_server_only` |
+| `get_quiz` (đường cũ; 026 bỏ `ops_touch`) | `answer` / `explanation_md` null (026) | `answer` / `explanation_md` null (026) | `answer` / `explanation_md` null |
+| `export_quiz` | `forbidden` (026) | `forbidden` (026) | `forbidden` `secret_quiz` |
+| Câu nhúng tham chiếu | chấm được (`check_embedded_answers`; không đáp án trong `get_embedded_questions`, 026) | chấm được (như trên) | `missing` |
 
 Mọi từ chối mới dùng mã `forbidden` (42501) với lý do ở `detail`, để hàng đợi gửi lại của frontend cũ (chỉ bỏ `not_found` / `invalid_input` / `too_large` / `forbidden`) không kẹt.
 
