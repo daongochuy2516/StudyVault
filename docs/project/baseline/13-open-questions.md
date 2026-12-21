@@ -7,7 +7,7 @@ Chủ dự án đã trả lời tất cả ngày 2026-12-18. Câu nào khác đ�
 | Q-01 | Có cho người lạ tự đăng ký tài khoản không? | **Không.** Admin tạo tài khoản. Cần thì mở đăng ký ở Phase 6 (có thể kèm mã mời) | 1 | **Có, bằng mã mời** (làm ở Phase 1). Xem D-18 |
 | Q-02 | Thành viên đã đăng nhập có phải nhập mật khẩu của không gian `password` không? | **Không phải** (`members_skip_password = true` mặc định), tắt được từng không gian | 1 | Theo đề xuất |
 | Q-03 | Thời hạn quyền mở khoá mặc định? | **30 ngày**, chỉnh được từng không gian | 1 | Theo đề xuất |
-| Q-04 | Tên miền: `studyvault.netlify.app` hay domain riêng? | Bắt đầu với subdomain Netlify, gắn domain riêng khi có | 0 | **Domain riêng ngay:** frontend `studyvault.daongochuy.qzz.io`, API `stvapi.daongochuy.qzz.io`. Xem D-25 |
+| Q-04 | Tên miền: `studyvault-441.netlify.app` hay domain riêng? | Bắt đầu với subdomain Netlify, gắn domain riêng khi có | 0 | **Domain riêng ngay:** frontend `studyvault.daongochuy.qzz.io`, API `stvapi.daongochuy.qzz.io`. Xem D-25 |
 | Q-05 | Có cần vai trò `editor` (cộng tác viên soạn bài) ngay không? | **Chưa.** Schema có sẵn, giao diện làm ở Phase 6 | 6 | Theo đề xuất |
 | Q-06 | Admin có được xem tiến độ của **từng** người học không? | **Không**, chỉ số tổng hợp. Nếu cần (kèm cặp bạn học) thì thêm quyền "chia sẻ tiến độ" do người học tự bật | 5 | **Xem được từng người.** Xem D-20 |
 | Q-07 | Gọi Claude API trực tiếp trong web (tốn phí theo token) có cần không? | **Để sau MVP.** Dùng copy-paste trước, đo xem có vướng không | 7 | Theo đề xuất |

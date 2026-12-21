@@ -65,7 +65,7 @@ Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env
 
 - Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **tắt** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=true`, D-21); mật khẩu ≥ 8; Captcha Turnstile bật khi frontend đã gửi token (Phase 1).
 - SMTP: để giá trị giả ở MVP. Khi cần xác nhận email / tự đặt lại mật khẩu thì điền `SMTP_*` thật rồi mới bật.
-- `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**`, `https://studyvault.netlify.app/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault.netlify.app/**`).
+- `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**`, `https://studyvault-441.netlify.app/**` và URL Deploy Preview (`https://deploy-preview-*--studyvault-441.netlify.app/**`).
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
 - File: Cloudflare R2 dưới tiền tố `studyvault/` (D-28, [04 §5](../baseline/04-access-control.md#5-file-cloudflare-r2-d-28)). Không tạo bucket Supabase Storage. Khoá R2 nằm trong `.env` trên VPS (`STUDYVAULT_R2_*`) và trong secret của Worker `studyvault-files`; cách cài ở `supabase/README.md` §4.
 
