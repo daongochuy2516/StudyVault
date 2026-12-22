@@ -46,7 +46,7 @@
 | P1-21 | `SpaceGate` | Gọi `space_access` → hiện trang không gian / trang khoá / 404 | ☑ |
 | P1-22 | Trang khoá | Form mật khẩu (Turnstile → `signInAnonymously` nếu chưa có phiên → `unlock_space`), thông báo sai / chặn dồn; nút đăng nhập cho `members` | ☑ |
 | P1-23 | Trang không gian | Danh sách mục theo nhóm; mục `link` mở tab mới | ☑ |
-| P1-24 | Turnstile | Bật CAPTCHA trong Supabase Auth (áp cho đăng nhập ẩn danh, đăng ký, đăng nhập); site key vào Netlify | ◐ frontend xong (`Turnstile.tsx`, token gửi kèm đăng ký / đăng nhập / ẩn danh); chờ chủ dự án tạo site key + secret key |
+| P1-24 | Turnstile | Bật CAPTCHA trong Supabase Auth (áp cho đăng nhập ẩn danh, đăng ký, đăng nhập); site key vào Netlify | ☑ 2026-12-22: widget Turnstile `studyvault` (managed; domain studyvault.daongochuy.qzz.io + studyvault-441.netlify.app), site key ở Netlify `VITE_TURNSTILE_SITE_KEY`, secret ở `.env` VPS (`TURNSTILE_SECRET_KEY`, `STUDYVAULT_CAPTCHA_ENABLED=true`). Kiểm: gọi Auth không token → `captcha_failed`; trình duyệt thật lấy được token, đăng nhập sai mật khẩu → `invalid_credentials` |
 
 ### D. Nền giao diện
 
