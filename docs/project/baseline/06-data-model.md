@@ -464,6 +464,7 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | Bảng | Cột | Ghi chú |
 | --- | --- | --- |
 | `ops_status` | `key` text PK (`^[a-z0-9_.-]{1,60}$`), `value` jsonb object ≤ 16 KB, `updated_at` | `backup.sh` trên VPS ghi key `backup` bằng role postgres; `record_view` ghi `views.no_ip` (cách nhau ≥ 5 phút). Admin đọc qua `admin_status()` |
+| `backup_requests` | `id` bigint identity PK, `requested_by` FK `profiles` set null, `requested_at`, `status` (`pending` / `running` / `done` / `failed`; unique một dòng `pending`/`running`), `started_at`, `finished_at`, `object_key` (`^studyvault/backups/…`), `size_bytes`, `error` ≤ 500 | Nút "Sao lưu lên R2" (027, D-59): admin tạo qua `request_backup()`, đọc qua `list_backups()`; `backup-r2.sh` trên VPS gọi `backup_claim()` / `backup_finish()` bằng `supabase_admin` |
 | `view_salts` | `day` date PK, `salt` bytea ≥ 16 byte | Muối của ngày UTC, `record_view` tự tạo. Còn muối thì dò lại được IPv4, nên job `studyvault-prune-views` (022) xoá khi hết ngày và `backup.sh` không sao lưu dữ liệu bảng này |
 | `view_seen` | (`day`, `hash`, `space_id`, `item_key`) PK | Chống trùng (người xem, trang, ngày); `item_key` toàn 0 = trang không gian, toàn f = dấu "đã đếm người xem cho không gian". Không sao lưu, job dọn (022) giữ 2 ngày |
 | `view_ip_day` | (`day`, `ip_hash`) PK, `n` int | Số cặp (người xem, trang) mới theo IP đã băm (IPv6 theo /64), trần 1000 mỗi ngày (khoá advisory theo IP từ 022 nên beacon đồng thời không vượt). Không sao lưu, job dọn (022) giữ 2 ngày |
@@ -543,6 +544,7 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | `space_view_stats(p_space_id, p_days = 30)` (P6-24, 021) | `can_edit_space` (không: `forbidden`) | `{ from, to, days: [{ day, views, visitors }], items: [{ item_id, slug, title, type, deleted, views, last_day }], totals }`; `p_days` kẹp 1..400 |
 | `site_view_top(p_days = 30, p_limit = 10)` (P6-24, 021) | admin | Không gian xem nhiều nhất: `[{ space_id, slug, title, deleted, views, visitors }]`; `p_limit` kẹp 1..50 |
 | `admin_status()` (P6-23, 021) | admin | Trang `/admin/status`: giờ server, bản Postgres, dung lượng DB, bảng lớn nhất, migration đã chạy, lần chạy cron gần nhất, `ops_status`, dung lượng file, hàng đợi dọn R2, cờ IP của thống kê |
+| `request_backup()`, `list_backups(p_limit)` (P6-34, 027) | admin | Nút "Sao lưu lên R2": tạo yêu cầu (đang có yêu cầu mở thì trả lại nó; 5 phút một lần → `rate_limited`), xem các lần gần nhất. `backup_claim()` / `backup_finish()` không cấp cho client |
 
 ## 9. Quy ước migration
 

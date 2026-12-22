@@ -177,8 +177,12 @@ Không còn chuyện bị tạm dừng như gói Free cloud, đổi lại phải
 | --- | --- | --- | --- |
 | Database | `supabase/selfhost/backup.sh` (cron root trên VPS): `pg_dump -Fc` bằng `supabase_admin` → `/var/backups/studyvault` | Hằng ngày + chạy tay trước mỗi migration / nâng cấp | 14 ngày |
 | File (R2) | R2 bền sẵn (nhiều bản sao trong Cloudflare); không sao lưu theo lịch. Khi cần thì `rclone sync` tiền tố `studyvault/` ra ngoài | Khi cần | Tuỳ |
-| Bản sao ngoài VPS | Chép `/var/backups/studyvault` về máy cá nhân hoặc dịch vụ lưu trữ (`scp`, sau này `rclone`) | Hằng tuần | Vài bản gần nhất |
+| Bản sao ngoài VPS | Nút **"Sao lưu lên R2"** ở `/admin/status` (chỉ admin, D-59): tối đa 1 phút sau, cron `supabase/selfhost/backup-r2.sh` chạy `backup.sh` rồi đẩy `studyvault/backups/studyvault-<stamp>.tar.enc` (tar của `db-*.dump` + `storage-*.tgz`, mã hoá AES-256) lên R2. Khoá `backup-r2.key` nằm cạnh script (root, 600) và một bản ở máy chủ dự án: mất khoá là không giải mã được | Khi bấm (5 phút một lần) | Không tự xoá trên R2; xoá tay bản cũ |
 | Nội dung quan trọng | Nút "Xuất SVQF / SVLF" cho từng mục | Khi soạn xong một bộ lớn | Tuỳ |
+
+Cài trên VPS (một lần): chép `backup-r2.sh` cạnh `backup.sh`, `sudo sh -c 'umask 077; openssl rand -base64 48 > ~ubuntu/workspace/studyvault/backup-r2.key'`, chép bản khoá về máy chủ dự án, thêm vào crontab của root `* * * * * PROJECT_DIR=… …/backup-r2.sh >> /var/log/studyvault-backup.log 2>&1`. `.env` cần `STUDYVAULT_R2_ENDPOINT`, `STUDYVAULT_R2_BUCKET`, `STUDYVAULT_R2_ACCESS_KEY_ID`, `STUDYVAULT_R2_SECRET_ACCESS_KEY`.
+
+Giải mã bản trên R2: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:backup-r2.key -in studyvault-<stamp>.tar.enc | tar -x` → `db-<stamp>.dump` (`pg_restore`) và `storage-<stamp>.tgz`.
 
 **Thử khôi phục** ít nhất một lần trước MVP release: dựng Supabase trống (máy khác hoặc thư mục khác trên VPS) theo `supabase/README.md`, rồi `pg_restore` + giải nén Storage (checklist [10 §5](../baseline/10-security-and-privacy.md#5-checklist-trước-khi-lên-production)).
 
