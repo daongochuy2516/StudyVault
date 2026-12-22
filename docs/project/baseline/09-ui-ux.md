@@ -156,6 +156,7 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 
 - Biến màu Tailwind định nghĩa lại dưới `[data-theme='dark']` trong `index.css`. **Không** rải `dark:` trong component (luật shiftboard).
 - Bảng màu nhấn cố định (`PALETTE` ở `lib/colors.ts`): indigo, emerald, rose, amber, sky, violet, teal, orange. Class viết nguyên chuỗi, không ghép `bg-${x}-500`.
+- Màu giao diện (D-60): nền / bề mặt / chữ xám than trung tính, một màu nhấn xanh mực (`--accent`) chỉ cho thao tác chính, lựa chọn và con số quan trọng; đỏ (`--danger`) cho sai. Không nền chuyển màu, không phát sáng. Bìa không ảnh: nền `soft` của màu không gian + icon màu `text` (không gradient). Tiêu đề tối đa `font-semibold`; nhãn nhóm viết thường. Chữ cái phương án quiz là ô tô tròn kiểu phiếu trả lời (câu nhiều đáp án: ô vuông bo góc).
 - Script chống nháy `public/theme-init.js`, nạp đồng bộ trong `<head>` của `index.html`, đọc `localStorage['sv.theme']` trước khi React chạy. Là file ngoài chứ không inline vì CSP chặn script inline.
 - Màu đúng / sai trong quiz phải phân biệt được cả khi mù màu: kèm icon ✓ / ✗, không chỉ dựa vào xanh/đỏ.
 
