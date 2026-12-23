@@ -16,7 +16,7 @@
 Giới hạn (kiểm tra lại số liệu hiện hành, vì nhà cung cấp hay đổi):
 
 - Supabase self-host: dung lượng theo ổ đĩa VPS, file tối đa 50 MB (`FILE_SIZE_LIMIT`), không bị tạm dừng. Cloudflare gói Free chặn request lớn hơn 100 MB.
-- Cloudflare Workers (2026-12): file tĩnh không giới hạn lượt và băng thông; mã Worker 100.000 lượt / ngày (chỉ `/s/*` tính, quá thì các đường dẫn đó trả 429); 20.000 file mỗi bản.
+- Cloudflare Workers (2026-12): file tĩnh không giới hạn lượt và băng thông; mã Worker 100.000 lượt / ngày (mỗi lần mở trang từ mạng tính một lượt, file tĩnh thì không; quá thì trang trả 429); 20.000 file mỗi bản.
 - Netlify (2026-12): 300 credit / tháng, mỗi lần deploy production 15, mỗi GB 20; hết thì site bị dừng.
 
 ## 2. Frontend trên Cloudflare Workers
@@ -34,7 +34,7 @@ npm run deploy -- --dry-run  # như trên nhưng không đưa lên
 - Máy mới: `cd frontend/worker && npm ci && npx cf auth login`.
 - `http://` chuyển sang `https://` bằng một Redirect Rule của zone (`studyvault-https`, chỉ khớp tên miền này); HSTS nằm trong `public/_headers`. Netlify tự làm cả hai, Cloudflare thì không.
 - Gắn tên miền khi đã có bản ghi `CNAME` khác: `cf deploy` báo lỗi 100117, phải xoá bản ghi đó trước.
-- Đường dẫn không phải file trả `index.html` (200), kể cả chunk của bản cũ; app tự tải lại (`src/lib/offline/chunkReload.ts`).
+- Đường dẫn không phải file do `worker/src/index.ts` trả `index.html` (200). Riêng file thiếu trong `/assets/` và `/pdfjs/` (chunk của bản cũ, hoặc bản mới chưa lan hết ngay sau khi deploy) trả 404 `no-store`: nếu trả `index.html` thì nó bị cache một năm dưới tên file JS, trang trắng. Chunk lazy bị thiếu thì app tự tải lại (`src/lib/offline/chunkReload.ts`).
 
 **Quay về Netlify** khi Cloudflare có sự cố: bỏ `domains` khỏi `cloudflare.config.ts` rồi deploy (hoặc gỡ Custom Domain trong dashboard), sau đó trong DNS tạo lại `CNAME studyvault → studyvault-441.netlify.app`, chế độ **DNS only**. Bản trên Netlify là bản deploy cuối trước khi chuyển; cập nhật bằng `npx -y netlify-cli@latest deploy --prod --build --site 46bfd8fc-62cd-4b5f-993f-c935bfc3f526` (tốn 15 credit).
 
