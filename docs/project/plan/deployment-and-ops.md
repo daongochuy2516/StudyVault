@@ -180,7 +180,37 @@ Cài trên VPS (một lần): chép `backup-r2.sh` cạnh `backup.sh`, `sudo sh 
 
 Giải mã bản trên R2: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:backup-r2.key -in studyvault-<stamp>.tar.enc | tar -x` → `db-<stamp>.dump` (`pg_restore`) và `storage-<stamp>.tgz`.
 
-**Thử khôi phục** ít nhất một lần trước MVP release: dựng Supabase trống (máy khác hoặc thư mục khác trên VPS) theo `supabase/README.md`, rồi `pg_restore` + giải nén Storage (checklist [10 §5](../baseline/10-security-and-privacy.md#5-checklist-trước-khi-lên-production)).
+### 5.1 Khôi phục từ R2 (P6-35, D-67)
+
+**Trên web:** `/admin/status` → "Khôi phục từ R2" → chọn bản → nhập mã 6 số gửi qua email. Máy chủ nhận trong khoảng 1 phút, web ngừng khoảng 10–30 giây. Chỉ admin có email trong `STUDYVAULT_RESTORE_ADMINS` thấy nút; sửa danh sách thì SSH vào VPS, sửa `.env`, rồi `docker compose up -d --no-deps functions`.
+
+**Trên máy chủ** (máy mới, hoặc web hỏng; có root thì không cần OTP):
+
+```bash
+cd ~/workspace/studyvault
+sudo ./restore-r2.sh --list
+sudo ./restore-r2.sh --key studyvault/backups/studyvault-<stamp>.tar.enc   # hoặc --file <file>
+```
+
+Cần `.env` có `STUDYVAULT_R2_*`, khoá `backup-r2.key` cạnh script, và mọi dịch vụ Supabase đã chạy ít nhất một lần (Realtime tự tạo role của nó lúc đó).
+
+| Bước | Chi tiết |
+| --- | --- |
+| Trước khi đụng dữ liệu | Tải, giải mã, kiểm cấu trúc bản dump; chạy `backup.sh` để lưu trạng thái hiện tại |
+| Tráo | Dừng dịch vụ, đổi tên DB `postgres` → `postgres_before_restore`, dựng `postgres` mới, kiểm có admin hoạt động |
+| Lỗi giữa chừng | Bỏ DB mới, đổi tên DB cũ về, bật lại dịch vụ. Máy tắt ngang thì lần cron sau tự làm việc này |
+| Xong | DB cũ vẫn còn ở `postgres_before_restore` cho tới lần khôi phục sau |
+
+Sau khi khôi phục:
+
+- Bản cũ hơn migration mới nhất: chạy `npm run db -- status` rồi `npm run db -- migrate` trong `backend/`.
+- Tài khoản, mật khẩu, phiên đăng nhập quay về thời điểm sao lưu.
+- File trên R2 không quay lại theo: file đã xoá sau thời điểm sao lưu thì mục cũ trỏ tới file không còn.
+- `.env` không nằm trong bản sao lưu: giữ một bản ở nơi khác.
+
+Cài trên VPS (một lần): chép `restore-r2.sh` cạnh `backup-r2.sh`, đặt `STUDYVAULT_RESTORE_ADMINS`, thêm vào crontab của root `* * * * * PROJECT_DIR=… …/restore-r2.sh >> /var/log/studyvault-restore.log 2>&1`.
+
+Đã thử 2026-12-23 trên một container Postgres trống cùng image với prod, bằng bản thật trên R2: khôi phục đủ; file hỏng và `kill -9` giữa lúc tráo đều quay về dữ liệu cũ.
 
 ## 6. Theo dõi
 
@@ -217,5 +247,5 @@ Thống kê lượt xem không có cron bắt buộc để chạy: `record_view`
 | Lộ `service_role` / secret key | `sh utils/rotate-new-api-keys.sh --update-env` → `sh run.sh recreate`; publishable key đổi thì sửa `frontend/.env.deploy.local` rồi deploy lại; kiểm log |
 | Quên mật khẩu admin duy nhất | Studio → Authentication → Users → đặt mật khẩu mới |
 | Bị spam đăng ký | Cài đặt → tắt `signup_enabled`; thu hồi mã bị lộ; khoá các tài khoản lạ |
-| Cài lại từ đầu (VPS hỏng, chuyển VPS) | Làm theo `supabase/README.md`, rồi nạp bản sao lưu dữ liệu |
+| Cài lại từ đầu (VPS hỏng, chuyển VPS) | Làm theo `supabase/README.md` (dùng lại `.env` cũ), rồi `restore-r2.sh` ([§5.1](#51-khôi-phục-từ-r2-p6-35-d-67)) |
 | Ổ đĩa VPS gần đầy | Tìm file lớn / mồ côi (job dọn), nén PDF, xoá bản nháp cũ, xoá bản sao lưu cũ, `docker image prune` |

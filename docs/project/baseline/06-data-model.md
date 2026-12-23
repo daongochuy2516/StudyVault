@@ -545,6 +545,7 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | `site_view_top(p_days = 30, p_limit = 10)` (P6-24, 021) | admin | Không gian xem nhiều nhất: `[{ space_id, slug, title, deleted, views, visitors }]`; `p_limit` kẹp 1..50 |
 | `admin_status()` (P6-23, 021) | admin | Trang `/admin/status`: giờ server, bản Postgres, dung lượng DB, bảng lớn nhất, migration đã chạy, lần chạy cron gần nhất, `ops_status`, dung lượng file, hàng đợi dọn R2, cờ IP của thống kê |
 | `request_backup()`, `list_backups(p_limit)` (P6-34, 027) | admin | Nút "Sao lưu lên R2": tạo yêu cầu (đang có yêu cầu mở thì trả lại nó; 5 phút một lần → `rate_limited`), xem các lần gần nhất. `backup_claim()` / `backup_finish()` không cấp cho client |
+| `restore_code_create` / `restore_code_cancel` / `restore_code_confirm` / `restore_list` (P6-35, 029) | chỉ `service_role` (Edge Function `restore`) | Khôi phục từ R2 bằng OTP: tạo yêu cầu + HMAC của mã, huỷ khi thư hỏng, đối chiếu mã, xem các lần gần nhất. `restore_claim()` / `restore_finish()` / `restore_log()` chỉ máy chủ gọi |
 
 ## 9. Quy ước migration
 
