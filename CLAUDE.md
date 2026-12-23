@@ -85,6 +85,7 @@ Cây provider: `ThemeProvider → QueryClientProvider → RouterProvider` (AuthP
 | Đụng nhập liệu, prompt | [baseline/07-content-formats.md](docs/project/baseline/07-content-formats.md), [baseline/08-ai-import-assistant.md](docs/project/baseline/08-ai-import-assistant.md) |
 | Đụng giao diện | [baseline/09-ui-ux.md](docs/project/baseline/09-ui-ux.md) |
 | Đang làm phase nào | [plan/00-roadmap.md](docs/project/plan/00-roadmap.md) và file phase tương ứng |
+| Cài lại, chuyển VPS, khôi phục từ sao lưu | [plan/reinstall-playbook.md](docs/project/plan/reinstall-playbook.md) |
 
 ## Luật không được phá
 

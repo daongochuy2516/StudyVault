@@ -56,6 +56,7 @@ Phase 0 ─► Phase 1 ─┬─► Phase 2 ─► Phase 3 ─┐
 | --- | --- |
 | [testing-strategy.md](testing-strategy.md) | Kim tự tháp test, pgTAP cho RLS, Vitest, Playwright, kiểm tay |
 | [deployment-and-ops.md](deployment-and-ops.md) | Netlify, Supabase (một project), quy trình migration (`npm run db`), CI, sao lưu, giữ project không bị dừng |
+| [reinstall-playbook.md](reinstall-playbook.md) | Cài lại hoặc chuyển backend sang máy khác, kèm dữ liệu từ bản sao lưu R2 |
 | [legacy-migration.md](legacy-migration.md) | Kế hoạch chuyển `trietgk1`, `nmthck1` và các trang cũ |
 | [backlog.md](backlog.md) | Ý tưởng chưa xếp lịch |
 | [risks.md](risks.md) | Rủi ro và phương án |

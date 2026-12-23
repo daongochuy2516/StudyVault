@@ -41,6 +41,8 @@ Lệnh chi tiết: [frontend/README.md](frontend/README.md), [backend/README.md]
 
 Làm theo [`backend/supabase/README.md`](backend/supabase/README.md): dựng Supabase self-host, chạy các file `supabase/migrations/NNN_*.sql` bằng `npm run db -- migrate` (trong `backend/`), cấu hình Auth.
 
+Chuyển sang máy khác hoặc dựng lại từ bản sao lưu: [playbook cài lại](docs/project/plan/reinstall-playbook.md).
+
 ## Deploy
 
 Trong `frontend/`: `npm run deploy` dựng bản production rồi đưa lên Cloudflare (Worker `studyvault-web`). Push lên GitHub chỉ chạy CI, không tự deploy. Chi tiết và cách quay về Netlify: [deployment-and-ops.md §2](docs/project/plan/deployment-and-ops.md#2-frontend-trên-cloudflare-workers).

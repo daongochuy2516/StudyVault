@@ -59,8 +59,8 @@ PWA (P6-20, D-40): `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` đặt `C
 
 Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env` và lớp phủ `supabase/selfhost/docker-compose.studyvault.yml`. Bảng đầy đủ ở `supabase/README.md` §3. Tóm tắt:
 
-- Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **tắt** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=true`, D-21); mật khẩu ≥ 8; Captcha Turnstile bật khi frontend đã gửi token (Phase 1).
-- SMTP: để giá trị giả ở MVP. Khi cần xác nhận email / tự đặt lại mật khẩu thì điền `SMTP_*` thật rồi mới bật.
+- Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **bật** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=false`, D-48); mật khẩu ≥ 8; Captcha Turnstile bật.
+- SMTP: Resend, đã bật từ 2026-12-22 (§3.4).
 - `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**` và `https://studyvault-441.netlify.app/**`. **Không** thêm mẫu Deploy Preview (`deploy-preview-*`): repo frontend công khai, nếu site nối Git và build PR từ fork thì GoTrue sẽ chuyển token của link mời / đặt lại mật khẩu tới trang của người ngoài (chiếm tài khoản, kể cả admin). Bản `.env` trên VPS trước đây có mẫu này: gỡ trước khi bật SMTP (D-48). Nối Netlify với GitHub thì tắt build PR từ fork hoặc bắt duyệt.
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
 - File: Cloudflare R2 dưới tiền tố `studyvault/` (D-28, [04 §5](../baseline/04-access-control.md#5-file-cloudflare-r2-d-28)). Không tạo bucket Supabase Storage. Khoá R2 nằm trong `.env` trên VPS (`STUDYVAULT_R2_*`) và trong secret của Worker `studyvault-files`; cách cài ở `supabase/README.md` §4.
@@ -89,7 +89,7 @@ Mã nguồn trong repo ở `supabase/functions/<tên>/`. Deploy = chép thư m�
 
 ### 3.4 Email (SMTP) và đăng nhập qua email (P6-06, D-48)
 
-Code đã có nhưng **tắt trên prod** cho tới khi chủ dự án có SMTP thật (ví dụ Resend). Link trong thư (và liên kết "tự gửi" của `admin-users`) đã chuyển sang `token_hash` + màn xác nhận `/auth/confirm` (10 §4b, D-58): app hiện email đích ghi trên link, chỉ gọi `verifyOtp` khi người dùng bấm, sau đó so email với tài khoản vừa đăng nhập (lệch thì đăng xuất), không âm thầm thay phiên đang có, `detectSessionInUrl` luôn tắt. Hai công tắc: env `SMTP_CONFIGURED` của Edge Function (cho `admin-users` gửi thư) và cờ build `VITE_EMAIL_AUTH_ENABLED` của frontend (hiện link "Quên mật khẩu?", trang `/forgot-password`, nút "Mời qua email", màn "kiểm tra hộp thư"). Khi chưa bật, admin vẫn chỉ tạo tài khoản / đặt lại mật khẩu bằng tay như D-21.
+**Đã bật trên prod từ 2026-12-22** (Resend); phần dưới giữ lại để bật trên bản cài khác. Link trong thư (và liên kết "tự gửi" của `admin-users`) đã chuyển sang `token_hash` + màn xác nhận `/auth/confirm` (10 §4b, D-58): app hiện email đích ghi trên link, chỉ gọi `verifyOtp` khi người dùng bấm, sau đó so email với tài khoản vừa đăng nhập (lệch thì đăng xuất), không âm thầm thay phiên đang có, `detectSessionInUrl` luôn tắt. Hai công tắc: env `SMTP_CONFIGURED` của Edge Function (cho `admin-users` gửi thư) và cờ build `VITE_EMAIL_AUTH_ENABLED` của frontend (hiện link "Quên mật khẩu?", trang `/forgot-password`, nút "Mời qua email", màn "kiểm tra hộp thư"). Khi chưa bật, admin vẫn chỉ tạo tài khoản / đặt lại mật khẩu bằng tay như D-21.
 
 Checklist bật (việc của chủ dự án, theo đúng thứ tự):
 
@@ -247,5 +247,5 @@ Thống kê lượt xem không có cron bắt buộc để chạy: `record_view`
 | Lộ `service_role` / secret key | `sh utils/rotate-new-api-keys.sh --update-env` → `sh run.sh recreate`; publishable key đổi thì sửa `frontend/.env.deploy.local` rồi deploy lại; kiểm log |
 | Quên mật khẩu admin duy nhất | Studio → Authentication → Users → đặt mật khẩu mới |
 | Bị spam đăng ký | Cài đặt → tắt `signup_enabled`; thu hồi mã bị lộ; khoá các tài khoản lạ |
-| Cài lại từ đầu (VPS hỏng, chuyển VPS) | Làm theo `supabase/README.md` (dùng lại `.env` cũ), rồi `restore-r2.sh` ([§5.1](#51-khôi-phục-từ-r2-p6-35-d-67)) |
+| Cài lại từ đầu (VPS hỏng, chuyển VPS) | Theo [playbook cài lại](reinstall-playbook.md) |
 | Ổ đĩa VPS gần đầy | Tìm file lớn / mồ côi (job dọn), nén PDF, xoá bản nháp cũ, xoá bản sao lưu cũ, `docker image prune` |

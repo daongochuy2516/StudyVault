@@ -164,4 +164,4 @@ Migration 023–025 (bước 1) đóng mọi đường đọc đáp án của qu
 - [ ] Turnstile bật cho đăng nhập ẩn danh
 - [ ] Đăng ký công khai tắt
 - [ ] Admin đầu tiên đã phong, đã đổi mật khẩu mạnh, đã bật MFA nếu được
-- [ ] Đã thử khôi phục từ bản sao lưu một lần
+- [x] Đã thử khôi phục từ bản sao lưu một lần (2026-12-23, bản R2 vào Postgres trống)
