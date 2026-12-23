@@ -56,6 +56,7 @@ Trước khi báo xong một việc: `build` + `lint` + `test` xanh; đụng t�
 - Hộp thoại dùng `Modal`; select / checkbox / radio dùng component của dự án; tooltip dùng `data-tooltip`, không dùng `title`.
 - Kết quả thao tác ghi báo qua `useNotify()`, không thêm dòng chữ xanh/đỏ trong form (lỗi nhập liệu từng ô thì vẫn hiện tại chỗ).
 - Mốc mobile `sm` (640px). Dưới mốc vùng chạm ≥ 44px.
+- Vùng cuộn dùng `ScrollArea` (thanh cuộn tự vẽ, D-61), không để `overflow-*-auto` trần với thanh cuộn gốc. Phần tử cố định chạm mép phải màn hình mang `data-scrollbar-avoid`.
 
 ### Thời gian
 

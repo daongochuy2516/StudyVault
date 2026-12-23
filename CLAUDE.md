@@ -111,6 +111,7 @@ Bản đầy đủ: [11-conventions.md](docs/project/baseline/11-conventions.md)
 - Màu dùng token (`bg-surface`, `text-muted`, `bg-accent`…) định nghĩa trong `frontend/src/index.css`. Không dùng tiền tố `dark:`. Class Tailwind viết nguyên chuỗi.
 - Không có script inline trong `frontend/index.html` (CSP chặn); script chạy trước React đặt trong `frontend/public/`.
 - Bộ lọc / tab nằm trên URL. Tooltip dùng `data-tooltip`, không dùng `title`. Dưới 640px vùng chạm ≥ 44px.
+- Vùng cuộn dùng `ScrollArea` (thanh cuộn tự vẽ, D-61); phần tử cố định chạm mép phải mang `data-scrollbar-avoid`.
 - Import router từ `react-router` (v7), không dùng `react-router-dom`.
 
 **Tài liệu**

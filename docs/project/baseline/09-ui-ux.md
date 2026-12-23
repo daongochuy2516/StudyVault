@@ -151,6 +151,7 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 | `EmptyState`, `LoadError`, `PageSkeleton` | Trang nào cũng có ba trạng thái: đang tải, lỗi, rỗng |
 | `ConfirmDialog` | Xác nhận thao tác nguy hiểm; hành động không hoàn tác được thì bắt gõ lại tên |
 | `CommandPalette` (Ctrl K) | Admin: nhảy tới không gian / mục; quiz: nhảy tới câu |
+| `ScrollArea`, `PageScrollbar` | Thanh cuộn tự vẽ (D-61). Mọi khung `overflow-*-auto` mới dùng `ScrollArea` (`axis`, `rootClassName` cho bố cục, `className` cho khung cuộn). Phần tử cố định chạm mép phải màn hình mang `data-scrollbar-avoid="top"` / `"bottom"` để thanh cuộn trang né |
 
 ## 5. Theme và màu
 
