@@ -49,14 +49,14 @@
 ### 3.1 Trang chủ
 
 - Header: tên site, nút tìm (Phase 6), nút đăng nhập / avatar.
-- "Tiếp tục học": tối đa 3 mục mở gần nhất (localStorage; Phase 5 lấy từ server).
-- Lưới thẻ không gian: ảnh bìa (hoặc màu nhấn + icon), tiêu đề, mô tả 2 dòng, số mục, huy hiệu truy cập.
+- "Tiếp tục học": tối đa 3 mục mở gần nhất (localStorage; Phase 5 lấy từ server), một dải liền chia ô; dưới 640px xếp thành hàng.
+- Lưới thẻ không gian nằm ngang (3 cột từ 1024px, 2 cột từ 768px): bên trái ảnh bìa (hoặc màu nhấn + icon), bên phải tiêu đề, mô tả 2 dòng, huy hiệu truy cập, số mục.
 - Rỗng: "Chưa có tài liệu công khai". Admin thấy thêm nút "Tạo không gian".
 
 ### 3.2 Trang không gian
 
-- Bìa + tiêu đề + mô tả Markdown.
-- Danh sách mục theo `group_label`, mỗi mục: icon loại (quiz/bài học/PDF/HTML/link), tiêu đề, tóm tắt, chỉ số (số câu / phút đọc / số trang), tiến độ của tôi (nếu có).
+- Trên cùng: icon, tiêu đề, huy hiệu truy cập. Bìa + mô tả Markdown nằm cột trái 18rem từ 1024px, dưới đó nằm trên danh sách; không có cả hai thì danh sách rộng hết trang.
+- Danh sách mục theo `group_label`, mỗi nhóm một khung có tên nhóm và số mục (một nhóm duy nhất không tên: "Nội dung"; lẫn với nhóm có tên: "Khác"); từ 640px chỉ số và tiến độ đứng ở cột phải. Mỗi mục: icon loại (quiz/bài học/PDF/HTML/link), tiêu đề, tóm tắt, chỉ số (số câu / phút đọc / số trang), tiến độ của tôi (nếu có).
 - Admin: nút "Sửa", thêm mục nhanh, mục nháp hiện mờ có nhãn "Nháp".
 
 ### 3.3 Trang khoá
@@ -118,7 +118,7 @@ Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh th
 
 ### 3.6b Admin: khung chung (D-62)
 
-Menu trái chia nhóm (Tổng quan · Nội dung · AI và prompt · Tài khoản · Hệ thống), nhóm gập được; thanh trên có nút thu gọn menu, breadcrumb "Nhóm › Mục", tìm kiếm, giao diện, tài khoản. Từ 1280px menu rộng 224px hoặc thu còn 56px; 1024–1279px luôn 56px; dưới 1024px là hộp mở từ nút ☰. Trang admin không tự đặt bo góc / chiều cao riêng: dùng `rounded-*`, `Button`, `TextField`… như thường, token của `data-shell="ops"` lo phần còn lại (`--control-h`, `--radius-*`). Thêm mục = thêm một dòng vào `ADMIN_NAV` kèm `group`.
+Menu trái chia nhóm (Tổng quan · Nội dung · AI và prompt · Tài khoản · Hệ thống), nhóm gập được; thanh trên có nút thu gọn menu, breadcrumb "Nhóm › Mục", tìm kiếm, giao diện, tài khoản. Từ 1280px menu rộng 224px hoặc thu còn 56px; 1024–1279px luôn 56px; dưới 1024px là hộp mở từ nút ☰. Trang admin không tự đặt bo góc / chiều cao riêng: dùng `rounded-*`, `Button`, `TextField`… như thường, bo góc theo token chung (D-63), `data-shell="ops"` hạ `--control-h` xuống 32px. Thêm mục = thêm một dòng vào `ADMIN_NAV` kèm `group`.
 
 ### 3.7 Admin: soạn quiz
 
@@ -161,7 +161,8 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 
 - Biến màu Tailwind định nghĩa lại dưới `[data-theme='dark']` trong `index.css`. **Không** rải `dark:` trong component (luật shiftboard).
 - Bảng màu nhấn cố định (`PALETTE` ở `lib/colors.ts`): indigo, emerald, rose, amber, sky, violet, teal, orange. Class viết nguyên chuỗi, không ghép `bg-${x}-500`.
-- Màu giao diện (D-60): nền / bề mặt / chữ xám than trung tính, một màu nhấn xanh mực (`--accent`) chỉ cho thao tác chính, lựa chọn và con số quan trọng; đỏ (`--danger`) cho sai. Không nền chuyển màu, không phát sáng. Bìa không ảnh: nền `soft` của màu không gian + icon màu `text` (không gradient). Tiêu đề tối đa `font-semibold`; nhãn nhóm viết thường. Chữ cái phương án quiz là ô tô tròn kiểu phiếu trả lời (câu nhiều đáp án: ô vuông bo góc).
+- Màu giao diện (D-60, D-63): nền / bề mặt / viền ngả xanh đá, một màu nhấn xanh mực (`--accent`) chỉ cho thao tác chính, lựa chọn và con số quan trọng; đỏ (`--danger`) cho sai. Không nền chuyển màu, không phát sáng. Bìa không ảnh: nền `soft` của màu không gian + icon màu `text` (không gradient). Tiêu đề tối đa `font-semibold`; nhãn nhóm viết thường. Chữ cái phương án quiz là ô tô tròn kiểu phiếu trả lời (câu nhiều đáp án: ô vuông bo góc).
+- Bo góc (D-63): 2–6px, đặt bằng `--radius-*` ở `:root` nên cứ dùng `rounded-md` / `lg` / `2xl`. `rounded-full` chỉ cho thứ vốn tròn (avatar, radio, công tắc, thanh tiến độ, chấm màu, số bước), không dùng cho chip hay huy hiệu.
 - Script chống nháy `public/theme-init.js`, nạp đồng bộ trong `<head>` của `index.html`, đọc `localStorage['sv.theme']` trước khi React chạy. Là file ngoài chứ không inline vì CSP chặn script inline.
 - Màu đúng / sai trong quiz phải phân biệt được cả khi mù màu: kèm icon ✓ / ✗, không chỉ dựa vào xanh/đỏ.
 
