@@ -391,6 +391,9 @@ Mọi từ chối mới dùng mã `forbidden` (42501) với lý do ở `detail`,
 
 - `start_exam` lấy số phút của quiz, bỏ qua `time_limit_s` trình duyệt gửi. Đổi cài đặt không đổi phiên đang mở.
 - Không tạo phiên muộn lúc nộp: `forbidden` detail `online_start_required` (phải có mạng để bắt đầu).
+- Trang phải gửi `strict: true` lúc mở phiên. Trang bản cũ chưa cập nhật bị từ chối bằng `forbidden` `exam_server_only` (bản cũ báo "Tải lại trang"), vì nó không tự lưu nên tới hạn sẽ bị chấm trắng.
+- Cùng một bài thi mở ở nhiều tab: các tab theo bản lưu trên máy mới nhất, nên tab để quên không ghi đè câu trả lời của tab đang làm.
+- Bài bắt đầu offline trước lúc người soạn bật cố định thì không nộp được nữa; tab Cài đặt nhắc điều này.
 - Lưu nháp tới 4000 lần mỗi phiên (`strict_saves`; phiên thường 20). Trình duyệt tự lưu câu đã đổi, cách nhau ít nhất 10 giây.
 - Tới `deadline_at` + 60 giây (`strict_grace_s`, chờ mạng) vẫn nhận câu trả lời. Sau đó chỉ chấm câu đã lưu, `submitted_at` = `deadline_at`, cờ `auto_submitted`, không có cờ `late`.
 - Job `studyvault-finalize-exams` mỗi phút gọi `finalize_expired_exams()` để nộp thay bài quá hạn khi người học đã đóng trang. Quiz đang trong thùng rác thì chưa nộp.
