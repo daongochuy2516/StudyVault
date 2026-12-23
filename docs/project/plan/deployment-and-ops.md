@@ -4,8 +4,8 @@
 
 | Thành phần | Dịch vụ | Gói | Ghi chú |
 | --- | --- | --- | --- |
-| Frontend prod | Netlify site `studyvault` | Free | Nhánh `main` |
-| Frontend preview | Netlify Deploy Preview | Free | Mỗi PR, **trỏ chính bản prod** (D-19) |
+| Frontend prod | Cloudflare Worker `studyvault-web` (D-64) | Free | Nhánh `main`, deploy bằng `npm run deploy` |
+| Frontend dự phòng | Netlify site `studyvault-441` | Free | Không tự cập nhật; xem cách quay về ở §2 |
 | Backend | Supabase self-host (Docker Compose) trên VPS của chủ dự án (D-24) | VPS có sẵn | Ubuntu 24.04, 4 vCPU, 8 GB RAM. Bản duy nhất. API: `https://stvapi.daongochuy.qzz.io` |
 | Đường vào API | Cloudflare Tunnel (cloudflared trên VPS) | Free | TLS ở Cloudflare; chỉ chuyển đường dẫn `/…/v1` |
 | DB cho test | Supabase local (`supabase start`) trong GitHub Actions | Free | pgTAP, e2e. Dựng lại mỗi lần chạy |
@@ -16,41 +16,37 @@
 Giới hạn (kiểm tra lại số liệu hiện hành, vì nhà cung cấp hay đổi):
 
 - Supabase self-host: dung lượng theo ổ đĩa VPS, file tối đa 50 MB (`FILE_SIZE_LIMIT`), không bị tạm dừng. Cloudflare gói Free chặn request lớn hơn 100 MB.
-- Netlify: ~100 GB băng thông / tháng, 300 phút build / tháng.
+- Cloudflare Workers (2026-12): file tĩnh không giới hạn lượt và băng thông; mã Worker 100.000 lượt / ngày (chỉ `/s/*` tính, quá thì các đường dẫn đó trả 429); 20.000 file mỗi bản.
+- Netlify (2026-12): 300 credit / tháng, mỗi lần deploy production 15, mỗi GB 20; hết thì site bị dừng.
 
-## 2. Netlify
+## 2. Frontend trên Cloudflare Workers
 
-`netlify.toml`:
+Worker `studyvault-web` (D-64), cấu hình ở `frontend/worker/cloudflare.config.ts`, tên miền `studyvault.daongochuy.qzz.io` khai trong `domains` (Cloudflare tự tạo bản ghi DNS và chứng chỉ).
 
-```toml
-[build]
-  command = "npm run build"
-  publish = "dist"
-
-[build.environment]
-  NODE_VERSION = "22"
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-
-[context.production.environment]
-  # đặt trong UI Netlify, không ghi giá trị vào repo
-  # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_TURNSTILE_SITE_KEY → bản prod
-
-[context.deploy-preview.environment]
-  # cùng giá trị với production: chỉ có một bản Supabase (D-19)
+```bash
+cd frontend
+npm run deploy               # tsc, dựng, kiểm khoá bí mật, đưa lên
+npm run deploy -- --dry-run  # như trên nhưng không đưa lên
 ```
 
-Header bảo mật: xem [10 §2](../baseline/10-security-and-privacy.md#2-header-và-csp-netlify). File băm (`/assets/*`) đặt `Cache-Control: public, max-age=31536000, immutable`; `index.html` không cache.
+- Chỉ deploy khi CI của commit đó đã xanh. Script từ chối khi còn thay đổi chưa commit. Push lên GitHub **không** tự deploy.
+- Biến production nằm trong `frontend/.env.deploy.local` (không commit; tên biến ở `.env.example`). Đổi biến thì deploy lại.
+- Máy mới: `cd frontend/worker && npm ci && npx cf auth login`.
+- `http://` chuyển sang `https://` bằng một Redirect Rule của zone (`studyvault-https`, chỉ khớp tên miền này); HSTS nằm trong `public/_headers`. Netlify tự làm cả hai, Cloudflare thì không.
+- Gắn tên miền khi đã có bản ghi `CNAME` khác: `cf deploy` báo lỗi 100117, phải xoá bản ghi đó trước.
+- Đường dẫn không phải file trả `index.html` (200), kể cả chunk của bản cũ; app tự tải lại (`src/lib/offline/chunkReload.ts`).
+
+**Quay về Netlify** khi Cloudflare có sự cố: bỏ `domains` khỏi `cloudflare.config.ts` rồi deploy (hoặc gỡ Custom Domain trong dashboard), sau đó trong DNS tạo lại `CNAME studyvault → studyvault-441.netlify.app`, chế độ **DNS only**. Bản trên Netlify là bản deploy cuối trước khi chuyển; cập nhật bằng `npx -y netlify-cli@latest deploy --prod --build --site 46bfd8fc-62cd-4b5f-993f-c935bfc3f526` (tốn 15 credit).
+
+Header bảo mật: xem [10 §2](../baseline/10-security-and-privacy.md#2-header-và-csp). File băm (`/assets/*`) đặt `Cache-Control: public, max-age=31536000, immutable`; `index.html` không cache.
 
 PWA (P6-20, D-40): `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` đặt `Cache-Control: no-cache` (manifest kèm `Content-Type: application/manifest+json`) để bản deploy mới tới được người dùng; CSP không đổi. Người đang mở app thấy thẻ "Có bản mới" sau khi deploy (không tự tải lại giữa lúc làm bài). Biến build tuỳ chọn: `VITE_EMAIL_AUTH_ENABLED` (D-48, để trống tới khi xong checklist [§3.4](#34-email-smtp-và-đăng-nhập-qua-email-p6-06-d-48)), `VITE_SANDBOX_ORIGIN` (D-31).
 
-### 2.1 Edge Function `og` (thẻ OG, P6-21, D-41)
+### 2.1 Thẻ OG (P6-21, D-41)
 
-- Mã: `netlify/edge-functions/og.ts` (chỉ nối biến môi trường) + `src/lib/og/core.ts` (toàn bộ logic, không import gì, Vitest kiểm). Khai báo ngay trong `og.ts` (`export const config = { path: '/s/*', onError: 'bypass' }`), không thêm khối `[[edge_functions]]` vào `netlify.toml`. `onError: 'bypass'`: hàm lỗi bất ngờ thì Netlify phục vụ trang như không có hàm (mặc định "fail" sẽ ra trang lỗi cho mọi người). Netlify tự bundle khi build, không có bước deploy riêng.
-- **Biến môi trường (việc của chủ dự án):** trong UI Netlify, `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` phải có scope **Functions** ngoài **Builds** (Site configuration → Environment variables → sửa từng biến → Scopes), cho cả Production lẫn Deploy Preview. Thiếu biến thì hàm không làm gì: trang vẫn chạy, chỉ không có thẻ OG.
+- Mã: `worker/src/index.ts` (chỉ nối biến môi trường) + `src/lib/og/core.ts` (toàn bộ logic, không import gì, Vitest kiểm). `scripts/deploy.mjs` truyền địa chỉ và publishable key của Supabase cho Worker.
+- Site Netlify dự phòng dùng `netlify/edge-functions/og.ts` với cùng logic. Khai báo ngay trong `og.ts` (`export const config = { path: '/s/*', onError: 'bypass' }`), không thêm khối `[[edge_functions]]` vào `netlify.toml`. `onError: 'bypass'`: hàm lỗi bất ngờ thì Netlify phục vụ trang như không có hàm (mặc định "fail" sẽ ra trang lỗi cho mọi người). Netlify tự bundle khi build, không có bước deploy riêng.
+- Biến môi trường của site dự phòng: trong UI Netlify, `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` phải có scope **Functions** ngoài **Builds** (Site configuration → Environment variables → sửa từng biến → Scopes), cho cả Production lẫn Deploy Preview. Thiếu biến thì hàm không làm gì: trang vẫn chạy, chỉ không có thẻ OG.
 - Chỉ đọc prod bằng publishable key như khách, nên Deploy Preview dùng chung prod vẫn an toàn (D-19).
 - Kiểm sau khi deploy: `curl -s -A "facebookexternalhit/1.1" https://<site>/s/<slug-public> | grep og:` (phải có `og:title` là tên không gian); cùng lệnh với slug `password` / `members` / `private` phải chỉ ra tên site. Rồi dán link vào [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) hoặc gửi thử qua Zalo. Không có `og:` nào: xem log Edge Function trong UI Netlify (dòng `[og] …`) và scope của biến.
 - Đổi tên / mô tả / bìa không gian: thẻ xem trước cập nhật sau tối đa 5 phút (cache trong bộ nhớ của hàm), còn Facebook / Zalo tự cache lâu hơn (dùng Sharing Debugger → "Scrape again").
@@ -78,7 +74,7 @@ nhánh feat/... → viết supabase/migrations/NNN_ten.sql + test pgTAP
   → push: CI dựng Supabase local, áp mọi file theo thứ tự, chạy test:db + e2e
   → CI xanh → npm run db -- migrate (tự chạy backup.sh trên VPS, rồi chạy từng file còn chờ, mỗi file một transaction)
   → gen:types (nếu kiểu đổi thì commit) → cập nhật bảng file trong supabase/README.md
-  → gộp PR → Netlify deploy frontend
+  → gộp PR → npm run deploy trong frontend/
 ```
 
 - Chạy SQL **trước** khi gộp PR cần nó. Vì vậy migration phải **tương thích ngược** với frontend đang chạy: thêm cột trước, dùng cột sau; xoá cột ở migration sau, khi frontend đã thôi dùng.
@@ -104,7 +100,7 @@ Checklist bật (việc của chủ dự án, theo đúng thứ tự):
 5. **Giới hạn**: `GOTRUE_RATE_LIMIT_EMAIL_SENT` (thư / giờ toàn server, ví dụ 30), `GOTRUE_SMTP_MAX_FREQUENCY` (khoảng cách giữa hai thư tới cùng địa chỉ, mặc định 60s), `GOTRUE_MAILER_OTP_EXP` (hạn liên kết, mặc định 3600s; các chuỗi giao diện ghi "1 giờ", đổi thì sửa `src/i18n/vi/emailAuth.ts`). Turnstile đã bật thì `/forgot-password` gửi token; `admin-users` gọi `resetPasswordForEmail` bằng service_role; theo mã GoTrue, header admin được bỏ qua captcha (**chưa kiểm trên prod**: probe ở bước 9, mời bằng "Gửi email" khi Turnstile đang bật; nếu hỏng, `invite` lùi về liên kết kèm `email_error: captcha_failed`).
 6. `sh run.sh recreate auth`, xem `docker logs supabase-auth` không lỗi SMTP.
 7. **Edge Function**: thêm `SMTP_CONFIGURED: ${SMTP_CONFIGURED}` (và nếu tên miền chính khác mặc định thì `STUDYVAULT_SITE_URL`: thư mời luôn trỏ về đây) vào `functions.environment` của lớp phủ, đặt `SMTP_CONFIGURED=true` trong `.env`, `sh run.sh recreate functions`. Kiểm: `admin-users` `{ "action": "capabilities" }` bằng JWT admin trả `{ "smtp": true }`.
-8. **Netlify**: biến `VITE_EMAIL_AUTH_ENABLED=true` (cả Production và Deploy Preview), build lại.
+8. **Frontend**: `VITE_EMAIL_AUTH_ENABLED=true` trong `frontend/.env.deploy.local`, deploy lại.
 9. **Thử bằng hộp thư thật**: mời một email của mình qua `/admin/users` → "Mời qua email" → thư tới, link dạng `…/auth/confirm?token_hash=…&type=recovery&email=<email>%40…` (GoTrue render đủ `{{ .TokenHash }}` và `{{ .Email | urlquery }}`, `@` thành `%40`, không bị mã hoá hai lần thành `%2540`; thư xác nhận / magic link có `next=` khác rỗng, đã mã hoá, nếu GoTrue có `{{ .RedirectTo }}`; bản chép tay dưới nút giống hệt link của nút) → màn xác nhận hiện đúng email nhận thư, token đã rời thanh địa chỉ, chưa đăng nhập → bấm → `/welcome` → đặt mật khẩu → đăng xuất / đăng nhập lại; "Quên mật khẩu?" → thư → bấm xác nhận → `/reset-password`; mở link khi đang đăng nhập tài khoản khác phải hỏi "Đăng xuất và tiếp tục" / huỷ (huỷ giữ nguyên phiên); mở lại liên kết cũ, bấm → báo "Liên kết không dùng được"; sửa `email=` trên một link còn hạn thành email khác, bấm → báo liên kết không thuộc về email đó và không còn đăng nhập; "Lấy liên kết" ở `/admin/users` cũng ra `/auth/confirm?token_hash=…&type=recovery&email=…`. Thư vào mục Spam được chấp nhận (chủ dự án chốt 2026-12-22): tên miền gửi là tên miền con miễn phí của `qzz.io`, điểm uy tín thấp, không đáng tốn công làm ấm tên miền; dặn người nhận xem cả Spam.
 10. Đổi D-48 sang ✅ và D-21 sang "Thay bởi D-48" trong `12-decisions.md`.
 
@@ -195,7 +191,7 @@ Giải mã bản trên R2: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pa
 | Máy chủ: giờ server, bản Postgres, bản web (commit + giờ build) | `admin_status()`; module ảo `virtual:sv-migrations` (vite.config.ts) | Đồng hồ server lệch máy người xem > 120 giây |
 | Sao lưu và VPS: lần sao lưu gần nhất, kích thước file, ổ đĩa, container | `ops_status` key `backup`, do `supabase/selfhost/backup.sh` ghi sau mỗi lần sao lưu xong (bằng `supabase_admin` trong container DB) | Không có báo cáo; báo cáo cũ hơn 26 giờ; ổ đĩa ≥ 85%; có container unhealthy / khởi động lại / đã dừng |
 | Dịch vụ: R2 (`files` action `health`: ListObjectsV2 tối đa 1 key dưới `studyvault/`), `admin-users` action `health` (Auth admin API, cờ SMTP), Worker sandbox | Edge Function (chỉ admin); sandbox chỉ là liên kết mở tay vì CSP `connect-src` không có origin sandbox | Lỗi / không trả lời |
-| Migration: đã chạy vs bản web cần | `app_migrations` vs danh sách tên file đi kèm bản build (build không có repo backend, như Netlify hiện tại, thì không có danh sách) | Bản web cần file server chưa chạy |
+| Migration: đã chạy vs bản web cần | `app_migrations` vs danh sách tên file đi kèm bản build (deploy từ repo cha có đủ `backend/` cạnh `frontend/` thì có danh sách) | Bản web cần file server chưa chạy |
 | Cơ sở dữ liệu: dung lượng, 15 bảng lớn nhất, số dòng | `admin_status()` | — |
 | Lịch chạy định kỳ: lần chạy gần nhất, số lần lỗi 7 ngày | `cron.job` + `cron.job_run_details` | Lần gần nhất lỗi / có lỗi trong 7 ngày |
 | File và hàng đợi dọn R2 | `item_files` / `assets` (tổng byte), `storage_gc_queue` | Có file xoá thử ≥ `storage_gc_max_attempts()` lần vẫn lỗi |
@@ -207,7 +203,7 @@ Cập nhật `backup.sh` trên VPS (cùng đợt chạy `021_ops_stats` + `022_l
 Thống kê lượt xem không có cron bắt buộc để chạy: `record_view` tự tạo muối của ngày. Nhưng cam kết riêng tư (10-security-and-privacy.md §4) cần job dọn `studyvault-prune-views` (đề xuất 021b, chủ dự án duyệt; nằm trong `022_lockdown`: xoá muối khi hết ngày, mã băm > 2 ngày, số liệu > 400 ngày), nên chạy 021 và 022 cùng đợt. `backup.sh` bỏ dữ liệu `view_salts` / `view_seen` / `view_ip_day` khỏi bản sao lưu (`--exclude-table-data`).
 
 - VPS: `df -h` (ổ đĩa), `docker compose ps` (dịch vụ healthy), `sh run.sh logs <dịch vụ>`; Studio cho số người dùng Auth, dung lượng bảng.
-- Netlify: log build, băng thông.
+- Cloudflare: Workers → `studyvault-web` → Metrics / Logs (chỉ các lượt chạy mã, tức `/s/*`).
 - Lỗi phía client: MVP chỉ `console.error` + toast. Cân nhắc Sentry gói miễn phí ở Phase 6 (ghi vào /help nếu dùng).
 - Báo động đơn giản: GitHub Action theo lịch gọi `GET https://stvapi.daongochuy.qzz.io/auth/v1/health`, lỗi thì mở issue (phát hiện VPS / tunnel sập). Ổ đĩa > 80%: cron trên VPS ghi log (Phase 6).
 
@@ -218,7 +214,7 @@ Thống kê lượt xem không có cron bắt buộc để chạy: `record_view`
 | API không trả lời | SSH vào VPS: `docker compose ps`, `sh run.sh logs api-gw`, `systemctl status cloudflared`; `sh run.sh restart` |
 | Migration lỗi ở prod | Không sửa file cũ. Viết file sửa mới; nếu hỏng dữ liệu thì khôi phục từ bản sao lưu chạy ngay trước đó |
 | Lộ publishable key | Không sao (vốn công khai); RLS là hàng rào |
-| Lộ `service_role` / secret key | `sh utils/rotate-new-api-keys.sh --update-env` → `sh run.sh recreate`; cập nhật publishable key mới lên Netlify nếu đổi; kiểm log |
+| Lộ `service_role` / secret key | `sh utils/rotate-new-api-keys.sh --update-env` → `sh run.sh recreate`; publishable key đổi thì sửa `frontend/.env.deploy.local` rồi deploy lại; kiểm log |
 | Quên mật khẩu admin duy nhất | Studio → Authentication → Users → đặt mật khẩu mới |
 | Bị spam đăng ký | Cài đặt → tắt `signup_enabled`; thu hồi mã bị lộ; khoá các tài khoản lạ |
 | Cài lại từ đầu (VPS hỏng, chuyển VPS) | Làm theo `supabase/README.md`, rồi nạp bản sao lưu dữ liệu |

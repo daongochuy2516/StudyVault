@@ -24,9 +24,9 @@ Phân quyền chi tiết ở [04-access-control.md](04-access-control.md). File 
 
 **Liên kết qua email (P6-06, D-48, tắt tới khi có SMTP).** Liên kết mời / đặt lại mật khẩu là chìa khoá tạm của tài khoản: dùng một lần, hết hạn theo `GOTRUE_MAILER_OTP_EXP` (1 giờ); mời không cấp thẳng `admin`; hộp thoại "Lấy liên kết" cảnh báo chỉ gửi riêng. Token về trong `#…` (luồng implicit), supabase-js đổi thành phiên rồi xoá hash ngay; app chỉ nhớ `type` của link (không nhớ token) trong `sessionStorage` 1 giờ. `/forgot-password` không lộ email nào có tài khoản: GoTrue trả 429 / 500 chỉ với email có thật, nên giao diện nuốt mọi lỗi phụ thuộc email thành cùng màn "kiểm tra hộp thư"; có Turnstile và giới hạn gửi (`GOTRUE_RATE_LIMIT_EMAIL_SENT`, `GOTRUE_SMTP_MAX_FREQUENCY`). Redirect chỉ tới trang trong `GOTRUE_URI_ALLOW_LIST`. Mẫu thư tĩnh trong `public/email-templates/`, không tải gì từ ngoài. Thư mời luôn trỏ về tên miền chính (không theo `Origin` của admin). `send-link` chỉ cấp liên kết cho tài khoản còn chờ kích hoạt, không cho admin hay tài khoản đang dùng (nếu không, admin đăng nhập được vào tài khoản người khác mà không để lại dấu vết như đổi mật khẩu).
 
-## 2. Header và CSP (Netlify)
+## 2. Header và CSP
 
-Đặt trong `netlify.toml`:
+Đặt trong `frontend/public/_headers` (Cloudflare, D-64; mỗi dòng dưới 2000 ký tự) và chép y hệt trong `netlify.toml` cho site dự phòng: sửa một bên thì sửa cả hai, `src/lib/headers.test.ts` so CSP của hai file. Dạng `netlify.toml`:
 
 ```toml
 [[headers]]

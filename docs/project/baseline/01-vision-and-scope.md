@@ -12,7 +12,7 @@ StudyVault thay cách đó bằng một ứng dụng có backend:
 - **Có tài khoản admin** để quản lý nội dung, người dùng và cài đặt.
 - **Trải nghiệm học tốt như các trang hiện có**: trình làm quiz ngang tầm `trietgk1`, trình đọc tài liệu ngang tầm `nmthck1` (xem [14-legacy-reference.md](14-legacy-reference.md)).
 
-Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc theo mẫu dự án Thinkmay Team Board (shiftboard): **React SPA + Supabase**, không có server riêng.
+Repo riêng, deploy lên **Cloudflare Workers** (D-64; trước 2026-12-23 là Netlify). Kiến trúc theo mẫu dự án Thinkmay Team Board (shiftboard): **React SPA + Supabase**, không có server riêng.
 
 ## 2. Mục tiêu
 
@@ -23,7 +23,7 @@ Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc t
 | G3 | Phân quyền **chặn thật ở database**, không chỉ giấu ở giao diện | Test RLS cho cả ma trận quyền ([04](04-access-control.md)) đều qua |
 | G4 | Học trên điện thoại thoải mái như trên máy tính | Toàn bộ luồng học chạy ở viewport 375px |
 | G5 | Chuyển được `trietgk1` và `nmthck1` sang mà **không mất tính năng** | Danh sách đối chiếu trong [14](14-legacy-reference.md) |
-| G6 | Chi phí vận hành **0 đồng** ở quy mô cá nhân | Nằm trong gói miễn phí Supabase + Netlify |
+| G6 | Chi phí vận hành **0 đồng** ở quy mô cá nhân | Nằm trong gói miễn phí của Cloudflare; Supabase chạy trên VPS sẵn có |
 
 ## 3. Không phải mục tiêu
 
@@ -46,7 +46,7 @@ Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc t
 - **Trợ lý nhập liệu AI**: chọn loại nội dung → copy prompt → dán kết quả → kiểm tra → xem trước → lưu. Kèm prompt "sửa lỗi" tự sinh từ danh sách lỗi.
 - Nhập thẳng dữ liệu cũ `window.QUIZ_DATA` của `trietgk1`.
 - Tiến độ học lưu ở trình duyệt (như hiện nay).
-- Giao diện tiếng Việt, sáng/tối, mobile-first, deploy Netlify.
+- Giao diện tiếng Việt, sáng/tối, mobile-first, deploy Cloudflare Workers.
 
 ### 4.2 Sau MVP
 
@@ -59,7 +59,7 @@ Repo riêng, deploy lên **Netlify** (không dùng GitHub Pages). Kiến trúc t
 | Ràng buộc | Hệ quả |
 | --- | --- |
 | Supabase self-host trên một VPS (D-24) | Tự lo sao lưu, cập nhật, theo dõi; VPS sập là web sập. File tối đa 50 MB, dung lượng theo ổ đĩa VPS ([deployment](../plan/deployment-and-ops.md)). |
-| Netlify chỉ phục vụ file tĩnh | Mọi logic có quyền nằm ở Postgres (RLS, RPC `security definer`) hoặc Edge Function của Supabase. Không có Node server. |
+| Frontend chỉ là file tĩnh (Worker chỉ thêm thẻ OG) | Mọi logic có quyền nằm ở Postgres (RLS, RPC `security definer`) hoặc Edge Function của Supabase. Không có Node server. |
 | Mọi biến `VITE_*` lộ ra trình duyệt | Chỉ dùng publishable/anon key. `service_role` chỉ nằm trong Edge Function. |
 | Một người phát triển chính | Ưu tiên ít thành phần, dùng thư viện có sẵn thay vì tự viết (khác shiftboard ở vài chỗ, xem [12-decisions.md](12-decisions.md)). |
 

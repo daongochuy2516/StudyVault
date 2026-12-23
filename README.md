@@ -2,7 +2,7 @@
 
 Web học tập cá nhân: tạo quiz, bài học, đăng PDF / trang HTML, phân quyền theo từng bộ tài liệu (công khai · mật khẩu · tài khoản · riêng tư), và **nhập nội dung bằng AI** qua prompt mẫu dán vào AI.
 
-Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase self-host (Postgres + RLS, Auth, Storage, Edge Functions) · deploy Netlify.
+Stack: React 19 + Vite + TypeScript + Tailwind 4 · TanStack Query · Supabase self-host (Postgres + RLS, Auth, Storage, Edge Functions) · frontend trên Cloudflare Workers.
 
 ## Cấu trúc
 
@@ -10,7 +10,7 @@ Repo này giữ tài liệu thiết kế và luật dự án. Mã nằm trong ha
 
 | Thư mục | Repo | Là gì |
 | --- | --- | --- |
-| `frontend/` | [StudyVault-frontend](https://github.com/daongochuy2516/StudyVault-frontend) | SPA React, test Vitest + Playwright, cấu hình Netlify |
+| `frontend/` | [StudyVault-frontend](https://github.com/daongochuy2516/StudyVault-frontend) | SPA React, test Vitest + Playwright, Worker phục vụ trang |
 | `backend/` | [StudyVault-backend](https://github.com/daongochuy2516/StudyVault-backend) | Supabase self-host: migration, pgTAP, Edge Functions, lớp phủ Docker Compose; Worker Cloudflare |
 | `docs/` | (repo này) | Baseline thiết kế và kế hoạch theo phase |
 
@@ -43,7 +43,7 @@ Làm theo [`backend/supabase/README.md`](backend/supabase/README.md): dựng Sup
 
 ## Deploy
 
-Netlify build từ repo StudyVault-frontend theo [`frontend/netlify.toml`](frontend/netlify.toml): build `npm run build`, publish `dist`, header bảo mật, redirect SPA. Push lên `main` là deploy production; mỗi PR có Deploy Preview, dùng chung Supabase với production.
+Trong `frontend/`: `npm run deploy` dựng bản production rồi đưa lên Cloudflare (Worker `studyvault-web`). Push lên GitHub chỉ chạy CI, không tự deploy. Chi tiết và cách quay về Netlify: [deployment-and-ops.md §2](docs/project/plan/deployment-and-ops.md#2-frontend-trên-cloudflare-workers).
 
 ## Tài liệu
 

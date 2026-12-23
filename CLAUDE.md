@@ -1,6 +1,6 @@
 # StudyVault
 
-Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học / PDF / HTML / link, phân quyền theo không gian (`public` · `password` · `members` · `private`), nhập nội dung bằng prompt mẫu dán vào Claude. SPA React + Supabase self-host trên VPS (D-24), deploy Netlify. Kiến trúc theo mẫu dự án shiftboard (`E:\Thinkwork\shiftscheduler`).
+Web học tập: không gian (bộ tài liệu) chứa mục quiz / bài học / PDF / HTML / link, phân quyền theo không gian (`public` · `password` · `members` · `private`), nhập nội dung bằng prompt mẫu dán vào Claude. SPA React + Supabase self-host trên VPS (D-24), frontend trên Cloudflare Workers (D-64). Kiến trúc theo mẫu dự án shiftboard (`E:\Thinkwork\shiftscheduler`).
 
 ## Cấu trúc repo: submodule
 
@@ -8,7 +8,7 @@ Repo này (StudyVault) chỉ giữ `docs/`, `CLAUDE.md`, `README.md`. Mã nằm 
 
 | Thư mục | Repo | Chứa |
 | --- | --- | --- |
-| `frontend/` | [StudyVault-frontend](https://github.com/daongochuy2516/StudyVault-frontend) | `src/`, `public/`, `tests/e2e`, `netlify/`, `netlify.toml`, cấu hình Vite / TS / Playwright, `scripts/gen-types.mjs` |
+| `frontend/` | [StudyVault-frontend](https://github.com/daongochuy2516/StudyVault-frontend) | `src/`, `public/` (`_headers`: header bảo mật, cache), `worker/` (Worker `studyvault-web`), `tests/e2e`, `netlify/` + `netlify.toml` (site dự phòng), cấu hình Vite / TS / Playwright, `scripts/gen-types.mjs` |
 | `backend/` | [StudyVault-backend](https://github.com/daongochuy2516/StudyVault-backend) | `supabase/` (migrations, tests, functions, selfhost, seed), `workers/`, `scripts/db.mjs`, `scripts/deploy-functions.mjs` |
 
 - Clone: `git clone --recurse-submodules`; đã clone thì `git submodule update --init`.
@@ -42,6 +42,7 @@ npm run lint         # oxlint
 npm run format       # prettier --write (format:check trong CI)
 npm test             # vitest (src/**/*.test.ts[x])
 npm run test:e2e     # playwright, chạy trên bản build (vite preview :4173)
+npm run deploy       # dựng rồi đưa lên Cloudflare (cần .env.deploy.local, cây git sạch); push KHÔNG tự deploy
 npm run gen:types    # sinh src/lib/database.types.ts từ prod qua SSH vào VPS (SUPABASE_SSH trong frontend/.env.local)
 ```
 
@@ -103,7 +104,7 @@ Bản đầy đủ: [11-conventions.md](docs/project/baseline/11-conventions.md)
 - File `backend/supabase/migrations/NNN_ten.sql`. Claude **tự chạy** lên bản prod duy nhất bằng `npm run db -- migrate` trong `backend/` (tự sao lưu trước, mỗi file một transaction) khi CI pgTAP của repo backend đã xanh, rồi `npm run gen:types` trong `frontend/`. Báo lại đã chạy file nào. File trong repo là bản tham chiếu để cài lại từ đầu.
 - Thao tác dữ liệu (phong admin, sửa dòng) cũng qua `npm run db -- sql` (trong `backend/`). Lệnh phá dữ liệu (xoá / sửa hàng loạt, `drop`, `truncate`) phải hỏi chủ dự án trước.
 - Không sửa file đã chạy. Cuối file luôn `insert into public.app_migrations (id) values ('NNN_ten') on conflict (id) do nothing;`. Thêm dòng vào bảng file trong `backend/supabase/README.md`.
-- Tương thích ngược với frontend đang chạy (Deploy Preview cũng dùng prod). Không dùng `supabase db push` vào prod.
+- Tương thích ngược với frontend đang chạy. Không dùng `supabase db push` vào prod.
 
 **Giao diện**
 

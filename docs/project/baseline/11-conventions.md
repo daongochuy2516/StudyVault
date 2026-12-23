@@ -72,7 +72,7 @@ Trước khi báo xong một việc: `build` + `lint` + `test` xanh; đụng t�
 
 ## 4. Git
 
-- Nhánh: `main` (deploy prod). Làm việc trên `feat/...`, `fix/...`, `docs/...`, PR vào `main`, Netlify tạo Deploy Preview.
+- Nhánh: `main` (deploy prod). Làm việc trên `feat/...`, `fix/...`, `docs/...`, PR vào `main`. Gộp xong thì `npm run deploy` trong `frontend/` (push không tự deploy, D-64).
 - Commit message dạng [Conventional Commits](https://www.conventionalcommits.org/): `feat(quiz): ...`, `fix(access): ...`, `docs: ...`.
 - PR nhỏ, một ý. PR có migration ghi rõ ở mô tả.
 - Không commit `.env*`, `supabase/.temp/`, `dist/`.

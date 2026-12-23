@@ -13,7 +13,7 @@
  │ Edge Fn   admin-users · files (ký URL R2) · (P7) ai-import  │
  └─────────────────────────────────────────────────────────────┘
                  ▲
- Netlify: phục vụ dist/ + _redirects (SPA) + header bảo mật
+ Cloudflare Worker studyvault-web: phục vụ dist/ (SPA) + header bảo mật + thẻ OG
  Cloudflare R2 (tiền tố studyvault/) ◄── Worker stvfiles (CORS, cache ảnh công khai), D-28
 ```
 
@@ -40,7 +40,7 @@ Không có server riêng. Giống shiftboard: **SPA React + Supabase**. Mọi lu
 | Lint / format | oxlint + Prettier | |
 | Test | Vitest (hàm thuần), pgTAP qua `supabase test db` (RLS), Playwright (smoke e2e) | Shiftboard không có test tự động; ở đây có, vì phân quyền là cốt lõi. pgTAP và e2e chạy trên Supabase local (Docker) trong CI, máy dev không bắt buộc có Docker |
 | Migration | File SQL đánh số `supabase/migrations/NNN_ten.sql`, chạy lên prod bằng `npm run db -- migrate` (SSH vào VPS, D-27) | File đánh số giống shiftboard (D-17). CLI chỉ dùng trong CI để dựng DB local từ cùng các file |
-| Deploy | Netlify (build `npm run build`, publish `dist`) | Deploy preview cho mỗi PR |
+| Deploy | Cloudflare Workers (`npm run deploy`, D-64) | Chạy tay; Netlify giữ làm dự phòng |
 
 Phiên bản cụ thể sẽ chốt khi khởi tạo repo (Phase 0) và ghi vào `package.json`.
 
@@ -50,7 +50,8 @@ Phiên bản cụ thể sẽ chốt khi khởi tạo repo (Phase 0) và ghi vào
 StudyVault/
 ├─ CLAUDE.md                 luật cho Claude Code khi làm repo này
 ├─ README.md
-├─ netlify.toml              build, header bảo mật, redirect SPA
+├─ worker/                   Worker phục vụ trang (cloudflare.config.ts, thẻ OG)
+├─ netlify.toml              site Netlify dự phòng
 ├─ .env.example              VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 ├─ docs/
 │  └─ project/{baseline,plan}/
@@ -177,12 +178,12 @@ Câu hỏi được tham chiếu bằng `question.id` (uuid) cộng số thứ t
 | --- | --- | --- | --- |
 | dev | project **prod** (D-19), hoặc `supabase start` nếu máy có Docker | `npm run dev` | Phát triển. Thử dữ liệu trong một không gian `private` riêng để không lộ cho người học |
 | CI | `supabase start` (Docker trên GitHub Actions) | `vite preview` | pgTAP, e2e |
-| preview | project **prod** | Netlify Deploy Preview của PR | Xem thử giao diện trước khi gộp. Ghi ở đây là ghi vào dữ liệu thật |
-| production | project **prod** | Netlify site chính, nhánh `main` | Người dùng thật |
+| xem thử | project **prod** | `vite build --mode deploy` rồi `vite preview` trên máy dev | Xem đúng bản sắp deploy. Ghi ở đây là ghi vào dữ liệu thật |
+| production | project **prod** | Worker `studyvault-web`, nhánh `main` | Người dùng thật |
 
 Chỉ có một project Supabase (D-19), nên migration phải tương thích ngược với frontend đang chạy và được chạy lên prod (`npm run db -- migrate`) **trước** khi gộp PR cần nó.
 
-Biến môi trường (Netlify + `.env.local`):
+Biến môi trường (`.env.local` khi phát triển, `.env.deploy.local` khi deploy):
 
 | Biến | Ở đâu | Ghi chú |
 | --- | --- | --- |
@@ -213,19 +214,19 @@ Postgres full-text search, cấu hình `simple`, không dùng extension `unaccen
 
 ## 10. Thẻ OG cho link chia sẻ (P6-21, D-41)
 
-SPA chỉ có một `index.html`, bot xem trước link không chạy JS nên không thấy tiêu đề không gian. Netlify Edge Function `og` (`netlify/edge-functions/og.ts`; đường dẫn `/s/*` và `onError: 'bypass'` khai báo trong `export const config` của file, không khai báo trong `netlify.toml`) chạy **trước** luật SPA:
+SPA chỉ có một `index.html`, bot xem trước link không chạy JS nên không thấy tiêu đề không gian. Worker `studyvault-web` (`worker/src/index.ts`, D-64) chạy mã **trước** file tĩnh với `/s/*` (`runWorkerFirst`), lỗi bất ngờ thì trả trang như thường. Site Netlify dự phòng dùng cùng logic qua Edge Function `og` (`netlify/edge-functions/og.ts`):
 
 ```
 bot (UA facebookexternalhit / Facebot / Zalo / Twitterbot / Slackbot / Discordbot /
      TelegramBot / LinkedInBot / WhatsApp / Applebot / SkypeUriPreview), chỉ GET
      (trừ trình duyệt trong app Zalo: UA có Zalo android/ · Zalo iOS/ · ZaloTheme/ · ZaloLanguage/)
-  ├─ context.next()  ──► index.html (song song)
+  ├─ next()          ──► index.html (song song)
   ├─ POST rest/v1/rpc/space_access {p_slug}        ┐ cùng một AbortController 1500 ms,
   ├─ GET  rest/v1/site_settings (cache 5 phút)      │ publishable key làm apikey,
   └─ GET  rest/v1/items?space_id&slug&status=published (chỉ /s/:space/:item, sau space_access) ┘
   → giàu khi reason = ok + visibility = public + status = published; còn lại thẻ chung của site
   → thay <title>, meta description; thêm og:* + twitter:card summary_large_image trước </head>
-người dùng / bot tìm kiếm / HEAD → trả undefined (Netlify đi tiếp, không tốn lượt gọi API,
+người dùng / bot tìm kiếm / HEAD → trả undefined (phục vụ file tĩnh, không tốn lượt gọi API,
   kiểm trước cả khi đọc biến môi trường)
 ```
 
