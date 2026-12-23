@@ -114,6 +114,8 @@ Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tậ
 
 ### 3.6 PDF
 
+Mục PDF phủ cả cửa sổ như trình xem PDF của Edge (D-65): không header, BottomNav hay lề; tài liệu chạm mép màn hình. Thanh công cụ sát mép trên có nút quay lại không gian, nút thanh bên, tên mục (kèm nhãn "Nháp") rồi tới các công cụ; dưới 1024px nút quay lại và tên mục là một hàng riêng phía trên. Mở ra ở mức vừa chiều ngang nhưng không quá 150%. Phím tắt (PageUp / PageDown, Ctrl+F, + / −) và phím cuộn chạy ngay, không cần bấm vào tài liệu. Lúc đang tải hoặc lỗi vẫn có thanh trên với nút quay lại. PDF trong đề thi và phần xem trước ở quản trị giữ dạng khung.
+
 Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh thu nhỏ), trang `x / n`, phóng to/thu nhỏ/vừa khung, tìm, toàn màn hình, tải về (nếu cho phép). Mobile: vuốt dọc, chụm để phóng.
 
 ### 3.6b Admin: khung chung (D-62)
