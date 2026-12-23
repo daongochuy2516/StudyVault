@@ -50,7 +50,7 @@
 
 - Header: tên site, nút tìm (Phase 6), nút đăng nhập / avatar.
 - "Tiếp tục học": tối đa 3 mục mở gần nhất (localStorage; Phase 5 lấy từ server), một dải liền chia ô; dưới 640px xếp thành hàng.
-- Lưới thẻ không gian nằm ngang (3 cột từ 1024px, 2 cột từ 768px): bên trái ảnh bìa (hoặc màu nhấn + icon), bên phải tiêu đề, mô tả 2 dòng, huy hiệu truy cập, số mục.
+- Lưới thẻ không gian (3 cột từ 1024px, 2 cột từ 640px): bìa 16:9 ở trên (hoặc màu nhấn + icon), dưới là tiêu đề, mô tả 2 dòng, huy hiệu truy cập, số mục.
 - Rỗng: "Chưa có tài liệu công khai". Admin thấy thêm nút "Tạo không gian".
 
 ### 3.2 Trang không gian
