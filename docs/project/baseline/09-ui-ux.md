@@ -149,7 +149,7 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 | --- | --- |
 | `Modal` | Mọi hộp thoại. Mobile thành bottom sheet. Hiệu ứng ra/vào bằng CSS + `useExitAnimation` |
 | `Select`, `Checkbox`, `Radio`, `Switch` | Không dùng control gốc của trình duyệt cho các loại này |
-| `Toast` qua `useNotify()` | Kết quả của mọi thao tác ghi. Lỗi giữ form mở; thành công đóng form |
+| `Toast` qua `useNotify()` | Kết quả của mọi thao tác ghi. Lỗi giữ form mở; thành công đóng form. Dưới 640px nằm dưới thanh trên (đáy màn hình là chỗ nút chính), từ 640px ở góc dưới phải |
 | `Tooltip` qua `data-tooltip` | Không dùng thuộc tính `title` |
 | `Markdown` | Một component duy nhất render Markdown, cấu hình plugin ở một chỗ |
 | `EmptyState`, `LoadError`, `PageSkeleton` | Trang nào cũng có ba trạng thái: đang tải, lỗi, rỗng |
