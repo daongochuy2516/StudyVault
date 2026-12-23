@@ -383,6 +383,19 @@ Mọi từ chối mới dùng mã `forbidden` (42501) với lý do ở `detail`,
 | Tài khoản, mọi quiz | 30 phiên mới / phút; ≤ 20 phiên dở (phiên dở cũ nhất bị xoá) |
 | Tài khoản, mỗi quiz kín | 20 lần thi / ngày (đếm lúc mở và lúc nộp) |
 | Khách, mỗi mạng (hoặc thùng `noip`) | 10 phiên / 24 giờ trượt, mọi quiz cộng chung |
-| Mỗi phiên | ≤ 2000 câu, ≤ 500 câu mỗi lần nộp, ≤ 20 lần lưu nháp, phiên khách ≤ 256 KB lựa chọn; phiên khách bị xoá sau 12 giờ |
+| Mỗi phiên | ≤ 2000 câu, ≤ 500 câu mỗi lần nộp, ≤ 20 lần lưu nháp (quiz cố định thời gian: 4000), phiên khách ≤ 256 KB lựa chọn; phiên khách bị xoá sau 12 giờ |
+
+### 10.4 Cố định thời gian thi (migration 030, D-68)
+
+`settings.timeLocked` bật và có `defaultTimeMin` thì quiz cố định thời gian (`quiz_fixed_time_s`). Phiên thi mở từ lúc đó mang cờ `exam_sessions.time_fixed` (khoá `strict` trong kết quả RPC):
+
+- `start_exam` lấy số phút của quiz, bỏ qua `time_limit_s` trình duyệt gửi. Đổi cài đặt không đổi phiên đang mở.
+- Không tạo phiên muộn lúc nộp: `forbidden` detail `online_start_required` (phải có mạng để bắt đầu).
+- Lưu nháp tới 4000 lần mỗi phiên (`strict_saves`; phiên thường 20). Trình duyệt tự lưu câu đã đổi, cách nhau ít nhất 10 giây.
+- Tới `deadline_at` + 60 giây (`strict_grace_s`, chờ mạng) vẫn nhận câu trả lời. Sau đó chỉ chấm câu đã lưu, `submitted_at` = `deadline_at`, cờ `auto_submitted`, không có cờ `late`.
+- Job `studyvault-finalize-exams` mỗi phút gọi `finalize_expired_exams()` để nộp thay bài quá hạn khi người học đã đóng trang. Quiz đang trong thùng rác thì chưa nộp.
+- `exam_state(phiên, bí mật)` trả giờ còn lại theo đồng hồ server, cho mọi phiên thi. Giao diện chỉnh đồng hồ theo nó khi mở lại trang, có mạng lại, quay lại tab và mỗi phút.
+
+Quiz không cố định giữ luật cũ ở §10.2: nộp trễ vẫn chấm đủ (cờ `late`), làm offline được. Không có cảnh báo gian lận (rời tab, dán…): chủ dự án chưa cần.
 
 Rủi ro còn lại (điểm tổng là "máy dò" khi công tắc tắt, dò đáp án bằng một lần nộp trắng khi công tắc bật, NAT trường học dùng chung trần khách, ảnh dùng chung) ghi ở [10 §4c](10-security-and-privacy.md#4c-chấm-thi-phía-server-batch-e-2026-12-21).
