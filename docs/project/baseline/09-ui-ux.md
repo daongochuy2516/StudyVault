@@ -116,6 +116,10 @@ Thêm so với `trietgk1`: hiện **giải thích** sau khi chọn (luyện tậ
 
 Thanh công cụ như `nmthck1` nhưng gọn: thanh bên (mục lục / ảnh thu nhỏ), trang `x / n`, phóng to/thu nhỏ/vừa khung, tìm, toàn màn hình, tải về (nếu cho phép). Mobile: vuốt dọc, chụm để phóng.
 
+### 3.6b Admin: khung chung (D-62)
+
+Menu trái chia nhóm (Tổng quan · Nội dung · AI và prompt · Tài khoản · Hệ thống), nhóm gập được; thanh trên có nút thu gọn menu, breadcrumb "Nhóm › Mục", tìm kiếm, giao diện, tài khoản. Từ 1280px menu rộng 224px hoặc thu còn 56px; 1024–1279px luôn 56px; dưới 1024px là hộp mở từ nút ☰. Trang admin không tự đặt bo góc / chiều cao riêng: dùng `rounded-*`, `Button`, `TextField`… như thường, token của `data-shell="ops"` lo phần còn lại (`--control-h`, `--radius-*`). Thêm mục = thêm một dòng vào `ADMIN_NAV` kèm `group`.
+
 ### 3.7 Admin: soạn quiz
 
 - **Tab Cài đặt** (batch E): chọn chế độ (Cả hai · Chỉ luyện tập · Chỉ thi thử, mỗi lựa chọn có gợi ý); quiz "cả hai" có ghi chú "luyện tập vẫn cho xem đáp án, muốn giữ kín thì chọn Chỉ thi thử"; chuyển một quiz đã có lượt làm sang Chỉ thi thử thì cảnh báo không thu hồi được đáp án đã lộ. Công tắc "Sau khi nộp bài thi: cho xem đáp án và giải thích" (ẩn với quiz chỉ luyện tập) và "Chỉ tài khoản được thi" (mặc định bật với quiz chỉ thi thử / đề PDF). Tab **Đề PDF** (chỉ hiện khi quiz có đề PDF): xem / thay / gỡ file đề, mở trình nhập đề PDF. Tab **Thống kê** của quiz kín lấy câu sai từ phiên thi, thêm dòng đếm bài nộp trễ / làm khi mất mạng khi có.
