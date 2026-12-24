@@ -21,7 +21,7 @@
 | P5-09 | Tiến độ trên trang không gian | Mỗi mục hiện % / điểm của tôi | ☑ |
 | P5-10 | Thống kê tổng hợp cho admin | RPC `quiz_stats(quiz_id)`: số lượt, điểm trung bình, 20 câu sai nhiều nhất | ☑ tab "Thống kê" trong trang soạn quiz |
 | P5-10b | Tiến độ từng người cho admin | RPC `user_progress(user_id)`; `/admin/users/:id` có tab Tiến độ (quiz đã làm, điểm, câu sai còn lại, bài đang đọc); trên trang quiz của admin có bảng "Ai đã làm" | ☑ |
-| P5-10c | Thông báo quyền riêng tư | `/me` và trang quyền riêng tư ghi "Admin xem được lịch sử làm bài của bạn" (D-20) | ☑ `PrivacyNotice` trên `/me` + mục `/help#du-lieu` |
+| P5-10c | Thông báo quyền riêng tư | `/me` và trang quyền riêng tư ghi "Admin xem được lịch sử làm bài của bạn" (D-20) | ☑ Trang đăng ký, hộp thoại "Dữ liệu của tôi" trong quiz (`PrivacyNotice`), mục `/help#du-lieu`. Đã bỏ khỏi `/me` ngày 2026-12-24 theo yêu cầu chủ dự án (chiếm chỗ nổi bật nhất trang) |
 | P5-11 | pgTAP | Thành viên không đọc được tiến độ người khác, admin đọc được; ẩn danh không ghi được; `submit_attempt` không tin điểm client gửi | ☑ `supabase/tests/010_progress.test.sql` |
 | P5-12 | Vitest + Playwright | Hai bản `progressStore` cùng qua một bộ test; làm bài ở trình duyệt A, thấy câu sai ở trình duyệt B | ☑ Vitest xong (bộ test hợp đồng chạy cho cả hai bản); `tests/e2e/progress.spec.ts` (M5) qua trên bản build Phase 5 trỏ vào DB thử, cả mobile 375px lẫn desktop |
 
