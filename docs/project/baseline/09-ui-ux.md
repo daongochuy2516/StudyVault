@@ -14,7 +14,7 @@
 | Route | Trang | Ai vào | Ghi chú |
 | --- | --- | --- | --- |
 | `/` | Trang chủ: lưới không gian `listed`, "Gần đây" | Mọi người | Thẻ có huy hiệu 🔓 công khai · 🔒 mật khẩu · 👤 tài khoản |
-| `/login` | Đăng nhập | Khách | `?next=` để quay lại; link "Có mã mời? Đăng ký" |
+| `/login` | Đăng nhập | Khách | `?next=` để quay lại; link "Có mã mời? Đăng ký". Đúng mật khẩu mà chưa xác nhận email: khung báo ngay trong form, nút "Gửi lại thư xác nhận" (tắt cờ email thì nhắc liên hệ admin, D-70) |
 | `/signup` | Đăng ký bằng mã mời | Khách | `?code=` điền sẵn mã; Turnstile; dòng "Admin xem được lịch sử làm bài của bạn" |
 | `/forgot-password` | Quên mật khẩu: nhập email, gửi liên kết (P6-06, D-48) | Khách | Sau cờ `VITE_EMAIL_AUTH_ENABLED` (tắt: chỉ hướng dẫn liên hệ admin); Turnstile; trả lời như nhau dù email có tài khoản hay không (kể cả khi GoTrue báo quá giới hạn gửi: chỉ lỗi captcha / mạng / email sai dạng mới hiện); email gõ ở `/login` đi theo state của router, không lên URL |
 | `/auth/confirm` | Xác nhận trước khi dùng link trong thư (10 §4b, D-58) | Ai có link | `?token_hash=…&type=…&email=…&next=…` xoá khỏi URL ngay; hiện rõ email đích (thiếu `email` → "Liên kết không dùng được"); chỉ gọi `verifyOtp` khi bấm nút; email của tài khoản vừa đăng nhập khác email đích → đăng xuất ngay, báo lỗi; đang đăng nhập tài khoản khác → hiện tài khoản đó, "Đăng xuất và tiếp tục" hoặc huỷ; xong thì recovery → `/reset-password` (người được mời: `/welcome`), invite → `/welcome`, magiclink / signup → `next` (chỉ đường dẫn cùng origin) hoặc `/`; link hết hạn / đã dùng → báo rõ. Cờ `VITE_EMAIL_AUTH_ENABLED` tắt: chỉ báo chưa bật |
