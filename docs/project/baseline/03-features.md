@@ -38,7 +38,7 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 
 | Mã | Tính năng | Ưu tiên | Phase |
 | --- | --- | --- | --- |
-| F-30 | Màn thiết lập: chọn phần (một/nhiều/tất cả), chế độ, số câu (20/40/60/100/tất cả), khoảng câu, thời gian, trộn câu, trộn phương án | M | 2 |
+| F-30 | Màn thiết lập: chọn phần (một/nhiều/tất cả), chế độ, số câu (20/40/50/60/100/tất cả, hoặc tự nhập), khoảng câu, thời gian, trộn câu, trộn phương án | M | 2 |
 | F-31 | Chế độ **Luyện tập**: chọn là biết đúng/sai, hiện giải thích, bỏ qua được | M | 2 |
 | F-32 | Chế độ **Thi thử**: đếm giờ, nộp bài, tự nộp khi hết giờ | M | 2 |
 | F-32b | **Thi chấm ở server** (D-51): quiz chỉ thi không gửi đáp án tới trình duyệt trước khi nộp; sau khi nộp đáp án + lời giải mọi câu của lần nộp chỉ hiện khi người soạn bật công tắc (tắt: chỉ điểm và lựa chọn của mình); chỉ tài khoản được thi theo mặc định; giới hạn số lần thi; nộp được khi mạng chập chờn (giữ bài, gửi lại) | M | 6 (batch E) |
