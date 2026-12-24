@@ -111,14 +111,43 @@ Làm liền một mạch, web ngừng vài phút.
    ```
 
 3. Máy mới: `sudo ./restore-r2.sh --key …` với đúng bản vừa tạo.
-4. Máy mới, bật tunnel (4B bước 2).
+4. Máy mới, bật tunnel (4B bước 2 và 3).
 
 ### 4B. Bật tunnel trên máy mới
 
 1. Máy cũ hỏng mà có thể sống lại: thu hồi token cũ trước (Zero Trust → Tunnels → tunnel → Refresh token), dùng token mới ở bước sau.
 2. Cài cloudflared theo [hướng dẫn của Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/), rồi `sudo cloudflared service install <token>`. `systemctl status cloudflared` phải là `active`.
+3. Cho tunnel chạy HTTP/2 và bật BBR: mục 4C.
 
 Dựng tunnel mới hoàn toàn (không còn tunnel cũ): README §1.6 và §1.7, xoá bản ghi DNS cũ của `stvapi` và `stvstudio` trước.
+
+### 4C. Tunnel chạy HTTP/2, bật BBR
+
+VPS đang dùng (2026-12-24) mất 6–17% gói ở chiều gửi ra quốc tế, mà tunnel đi qua Cloudflare ở Singapore. Đổi từ QUIC (mặc định) sang HTTP/2 cộng BBR làm thời gian tải một đề quiz 117 KB giảm từ khoảng 1,6 giây xuống 0,9 giây. Máy mới có đường quốc tế tốt thì mục này không bắt buộc; kiểm bằng `ping -c 100 -i 0.2 -q 1.1.1.1`.
+
+```bash
+# BBR, tự bật lại sau khi reboot (áp dụng cho cả máy)
+echo tcp_bbr | sudo tee /etc/modules-load.d/studyvault-bbr.conf
+echo 'net.ipv4.tcp_congestion_control = bbr' | sudo tee /etc/sysctl.d/90-studyvault-bbr.conf
+sudo modprobe tcp_bbr && sudo sysctl -p /etc/sysctl.d/90-studyvault-bbr.conf
+
+# tunnel dùng HTTP/2 (API ngừng vài giây lúc khởi động lại)
+sudo mkdir -p /etc/systemd/system/cloudflared.service.d
+printf '[Service]\nEnvironment=TUNNEL_TRANSPORT_PROTOCOL=http2\n' \
+  | sudo tee /etc/systemd/system/cloudflared.service.d/10-http2.conf
+sudo systemctl daemon-reload && sudo systemctl restart cloudflared
+```
+
+Kiểm:
+
+```bash
+sysctl net.ipv4.tcp_congestion_control                                            # bbr
+sudo journalctl -u cloudflared -n 50 --no-pager | grep 'Registered tunnel'        # 4 dòng, protocol=http2
+```
+
+HTTP/2 cần máy gọi ra được cổng TCP 7844 (QUIC dùng UDP 7844).
+
+Hoàn tác: xoá ba file trên, `sudo sysctl -w net.ipv4.tcp_congestion_control=cubic`, rồi `sudo systemctl daemon-reload && sudo systemctl restart cloudflared`.
 
 ## 5. Kiểm sau khi chuyển
 
@@ -154,6 +183,7 @@ Tìm cho hết: `git grep -n "daongochuy.qzz.io"` trong từng repo. Thứ tự:
 | Phần | Trạng thái |
 | --- | --- |
 | Giải mã và khôi phục bản thật từ R2 vào Postgres trống, quay lui khi lỗi | Đã thử 2026-12-23 |
+| HTTP/2 và BBR (4C) trên VPS đang chạy | Đã thử 2026-12-24; chưa thử reboot |
 | Làm trọn mục 2 → 5 trên một VPS khác | **Chưa** |
 
 Lần đầu làm thật, gặp chỗ nào sai thì sửa thẳng vào file này.
