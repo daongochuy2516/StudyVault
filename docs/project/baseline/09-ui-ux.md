@@ -55,7 +55,7 @@
 
 ### 3.2 Trang không gian
 
-- Trên cùng: icon, tiêu đề, huy hiệu truy cập. Bìa + mô tả Markdown nằm cột trái 18rem từ 1024px, dưới đó nằm trên danh sách; không có cả hai thì danh sách rộng hết trang.
+- Trên cùng: icon, tiêu đề, huy hiệu truy cập. Bìa + mô tả Markdown nằm cột trái 18rem từ 1024px, dưới đó nằm trên danh sách; không có cả hai thì danh sách rộng hết trang. Từ 1024px tiêu đề và cột trái ghim tại chỗ, chỉ danh sách mục cuộn (mô tả dài hơn màn hình thì cuộn riêng trong khung); màn hẹp hơn thì cả trang cuộn.
 - Danh sách mục theo `group_label`, mỗi nhóm một khung có tên nhóm và số mục (một nhóm duy nhất không tên: "Nội dung"; lẫn với nhóm có tên: "Khác"); từ 640px chỉ số và tiến độ đứng ở cột phải. Mỗi mục: icon loại (quiz/bài học/PDF/HTML/link), tiêu đề, tóm tắt, chỉ số (số câu / phút đọc / số trang), tiến độ của tôi (nếu có).
 - Admin: nút "Sửa", thêm mục nhanh, mục nháp hiện mờ có nhãn "Nháp".
 
