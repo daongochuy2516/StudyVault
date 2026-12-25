@@ -54,7 +54,8 @@ Ubuntu 24.04, ≥ 4 vCPU, ≥ 8 GB RAM, ≥ 40 GB trống, user `ubuntu` có sud
 
 5. Bật lớp phủ và chạy: README §1.4, §1.5. Đợi **mọi** dịch vụ `healthy`: Realtime tạo role riêng ở lần chạy đầu, thiếu role đó thì không khôi phục được.
 6. Kiểm cổng: `sudo ss -tlnp | grep -E ':(8000|8001|8100|5432|6543)\b'` phải toàn `127.0.0.1`.
-7. Có định chạy stack test của Supabase CLI trên máy này thì cài lớp chặn cổng trước: README §1.9.
+7. `.env` có `STUDYVAULT_MAIL_HOOK=true` thì thư chỉ gửi được sau khi chép Edge Functions (mục 2.3).
+8. Có định chạy stack test của Supabase CLI trên máy này thì cài lớp chặn cổng trước: README §1.9.
 
 ### 2.2 Khoá giải mã
 
@@ -155,7 +156,7 @@ Hoàn tác: xoá ba file trên, `sudo sysctl -w net.ipv4.tcp_congestion_control=
 - [ ] Bốn lệnh `curl` ở cuối README §1.6 cho đúng kết quả.
 - [ ] Mở web bằng cửa sổ ẩn danh: xem được không gian công khai, làm được một quiz.
 - [ ] Đăng nhập admin, mở một PDF và một bài có ảnh.
-- [ ] "Quên mật khẩu?" gửi được thư.
+- [ ] "Quên mật khẩu?" gửi được thư. Không gửi được thì thử cổng SMTP từ máy mới: `nc -zvw5 smtp.resend.com 465`. Không mở được thì chuyển sang gửi qua HTTP API (README §3.1).
 - [ ] `/admin/status`: dịch vụ đều "Ổn", migration không thiếu, có đủ job định kỳ.
 - [ ] `https://stvstudio.daongochuy.qzz.io` vào được Studio.
 - [ ] Đặt lại **ba dòng cron** của root (README §1.8), rồi bấm "Sao lưu lên R2" và thấy "Xong".
