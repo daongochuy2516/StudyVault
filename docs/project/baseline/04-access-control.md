@@ -196,14 +196,14 @@ File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự á
 - Nhân bản (P6-05, D-44): `files` action `copy` nhận tối đa 200 cặp `{ from, to }` cùng một vùng; mỗi cặp phải đọc được `from` (`readable_content_objects`; vùng `public` chỉ nhận `covers/`, `site/`) và ghi được `to` (`can_write_content_object` / `can_write_public_media`), rồi R2 CopyObject trong `studyvault/<vùng>/`; trả kết quả từng cặp. RPC `duplicate_item` (trong cùng không gian lẫn sang không gian khác) và `duplicate_space` cần `can_duplicate_from(nguồn)` (025, §8.5): công tắc `allow_duplicate` tắt (mặc định) thì chỉ chủ không gian / admin, bật thì người cùng sửa cũng được; đích vẫn cần quyền sửa. Lý do: bản sao thuộc người gọi, nên người cùng sửa nhân bản được thì tự đổi được mức truy cập / xuất bản nội dung nháp của người khác. RPC tạo dòng mới với đường dẫn mới và trả danh sách cặp cần chép.
 - Xoá file (`files` action `delete`, `can_delete_content_object`): như ghi, cộng thêm file của mục đã xoá hẳn (dọn file mồ côi). File của không gian hoặc mục **đang trong thùng rác** chỉ admin xoá được (022): xoá file là ghi nội dung (luật R3 ở §9), khôi phục xong thì dòng còn mà file mất.
 - URL đi qua Worker `studyvault-files` (`https://stvfiles.daongochuy.qzz.io`): `/o/<khoá>?X-Amz-*` chuyển nguyên request đã ký sang R2 và thêm CORS cho tên miền frontend và Deploy Preview; Worker từ chối khoá ngoài `studyvault/content|public`, khoá có `..` hoặc mã hoá lạ, request không có chữ ký. `/public/<đường dẫn>` cho ảnh công khai: Worker tự ký, cache ở edge, `Cache-Control: immutable` (tên file luôn có uuid nên không cần xoá cache).
-- **Đề PDF của quiz** (024, D-53): một dòng `item_files` của mục `quiz` (chỉ `application/pdf`, ≤ 50 MB), đọc theo `can_view_item` như mục `pdf`. Gỡ bằng RPC `remove_quiz_paper` (người sửa được).
+- **Đề PDF của quiz** (024, D-53): một dòng `item_files` của mục `quiz` (chỉ `application/pdf`, ≤ 50 MB), đọc theo `can_view_item` như mục `pdf`; đề của quiz kín chỉ người sửa được và người có phiên thi của quiz đó (036, D-74). Gỡ bằng RPC `remove_quiz_paper` (người sửa được).
 - **Ảnh của quiz kín bí mật theo nội dung** (024, D-52). Trigger trên `questions` duy trì `question_asset_refs` (ảnh nằm ở đề, phương án hay lời giải). Hàm nội bộ `quiz_asset_allowed(mục, tên)`:
   - mục không phải quiz, quiz cho luyện tập, hoặc người gọi sửa được → như cũ (`can_view_item`);
-  - ảnh có trong đề / phương án → ai xem được quiz cũng đọc;
+  - ảnh có trong đề / phương án → chỉ người có phiên thi chứa câu đó, kể cả chưa nộp (036, D-74; trước đó ai xem được quiz cũng đọc): tài khoản theo uid, khách qua `readable_exam_assets` với bí mật phiên;
   - ảnh **chỉ** ở lời giải → chỉ tài khoản có phiên thi đã nộp chứa câu đó, khi công tắc `showExplanationInExam` đang bật; khách dùng RPC `readable_exam_assets(phiên, bí mật, đường dẫn)` qua `files` `sign-download` với khoá thêm `exam: { session_id, secret }`;
   - file chưa đăng ký trong thư mục quiz kín → chỉ người sửa được.
 
-  Áp ở `can_read_content_object` (nên phủ cả `sign-download` lẫn `copy`), policy `assets_select`, `get_lesson` (bài học gọi ảnh của mục khác) và danh sách `assets` trong payload của `get_quiz_content`. Phần còn hở: ảnh dùng chung (`_shared`) hoặc ảnh của mục khác mà lời giải quiz kín gọi tới vẫn đọc theo luật cũ (cảnh báo `W_SHARED_EXPLANATION_ASSET`, luồng quiz luôn tải ảnh vào thư mục của quiz; xem [10](10-security-and-privacy.md)).
+  Áp ở `can_read_content_object` (nên phủ cả `sign-download` lẫn `copy`), policy `assets_select`, `get_lesson` (bài học gọi ảnh của mục khác) và danh sách `assets` trong payload của `get_quiz_content`. Phần còn hở: ảnh dùng chung (`_shared`) hoặc ảnh của mục khác mà đề hay lời giải quiz kín gọi tới vẫn đọc theo luật cũ (cảnh báo `W_SHARED_EXPLANATION_ASSET`, luồng quiz luôn tải ảnh vào thư mục của quiz; xem [10](10-security-and-privacy.md)).
 - Hàm đường dẫn (`valid_file_path`, `path_uuid`) chỉ nhận uuid chuẩn chữ thường; đường dẫn sai dạng trả `false`, không ném lỗi.
 - Ảnh bìa nằm ở vùng công khai vì trang khoá cần hiện ảnh trước khi mở khoá. Giao diện ghi chú: "Ảnh bìa ai cũng xem được".
 - Giới hạn: `content` 50 MB/file, MIME cho phép: `application/pdf`, `image/*` (png, jpeg, webp, gif, avif), `text/html`, `text/markdown`. `public` 5 MB, chỉ ảnh. Trang HTML tải qua Worker có header `Content-Security-Policy: sandbox`.
@@ -348,12 +348,15 @@ Xoá không gian / mục là **xoá mềm** (`deleted_at`, `deleted_by`), giữ 
 | RPC | Quiz chỉ luyện tập | Cả hai | Quiz kín |
 | --- | --- | --- | --- |
 | `get_quiz_content(id, 'practice')` (đáp án + lời giải) | ✅ | ✅ | `forbidden` `mode_not_allowed:practice` |
-| `get_quiz_content(id, 'questions')` (đề không đáp án, `has_explanation`) | ✅ | ✅ | ✅ |
+| `get_quiz_content(id, 'setup')` (035: cài đặt, phần, id / số / thẻ / độ khó của câu; không có đề) | ✅ | ✅ | ✅ |
+| `get_quiz_content(id, 'questions')` (đề không đáp án, `has_explanation`) | ✅ | ✅ | `forbidden` `exam_server_only`; tài khoản đang có phiên chưa nộp: đề của phiên đó (036) |
+| `get_exam_paper(phiên, bí mật)` (035: đề + giờ của phiên mình) | — | ✅ | ✅ |
+| Đọc thẳng `questions`, `quiz_sections`, `item_files` (REST) | như cũ | như cũ | không dòng nào (036, `can_read_item_rows`) |
 | `get_quiz_content(id, 'edit')` | người sửa được | người sửa được | người sửa được |
 | `start_exam` / `submit_exam` | `forbidden` `mode_not_allowed:exam` | ✅ | ✅ |
 | `submit_attempt` mode `practice` | ✅ | ✅ | `forbidden` `mode_not_allowed:practice` |
 | `submit_attempt` mode `exam` (đường cũ) | `forbidden` `exam_server_only` (026; 023: `mode_not_allowed:exam`) | `forbidden` `exam_server_only` (026) | `forbidden` `exam_server_only` |
-| `get_quiz` (đường cũ; 026 bỏ `ops_touch`) | `answer` / `explanation_md` null (026) | `answer` / `explanation_md` null (026) | `answer` / `explanation_md` null |
+| `get_quiz` (đường cũ; 026 bỏ `ops_touch`) | `answer` / `explanation_md` null (026) | `answer` / `explanation_md` null (026) | `forbidden` `exam_server_only` (036) |
 | `export_quiz` | `forbidden` (026) | `forbidden` (026) | `forbidden` `secret_quiz` |
 | Câu nhúng tham chiếu | chấm được (`check_embedded_answers`; không đáp án trong `get_embedded_questions`, 026) | chấm được (như trên) | `missing` |
 
@@ -361,14 +364,15 @@ Mọi từ chối mới dùng mã `forbidden` (42501) với lý do ở `detail`,
 
 ### 10.2 Thi và xem lại
 
-- Người học nhận đề không đáp án, mở phiên `start_exam` (tài khoản: `client_id`; khách: bí mật 64 hex do trình duyệt sinh, server chỉ lưu sha256, idempotent theo bí mật). Nộp bằng `submit_exam` (≤ 500 câu mỗi lần; các phần `final: false` chỉ lưu, không trả điểm). Server chấm bằng `progress_grade` (giữ khớp bộ mẫu chấm 013).
+- **Đề của quiz kín chỉ giao khi phiên đã mở** (D-74): màn Thiết lập đọc `setup`; `start_exam` với `paper: true` trả `content` là đề không đáp án của đúng các câu trong phiên, sau khi đã tính lượt và chạy giờ. Gọi lại cùng `client_id` / bí mật (mất phản hồi) nhận phiên cũ kèm đề, không tốn thêm lượt. Tải lại trang, xem lại bài: `get_exam_paper`. Quiz "cả hai" vẫn nhận đề từ đầu vì luyện tập cần.
+- Người học mở phiên `start_exam` (tài khoản: `client_id`; khách: bí mật 64 hex do trình duyệt sinh, server chỉ lưu sha256, idempotent theo bí mật). Nộp bằng `submit_exam` (≤ 500 câu mỗi lần; các phần `final: false` chỉ lưu, không trả điểm). Server chấm bằng `progress_grade` (giữ khớp bộ mẫu chấm 013).
 - Câu không thuộc quiz bị bỏ khi mở phiên; nộp câu ngoài phiên bị bỏ qua. Nộp trễ (quá `deadline_at` + 2 phút) và phiên tạo muộn khi làm offline vẫn được chấm nhưng ghi cờ `late` / `time_unverified` (vào `attempts.config`, `quiz_stats.exam_flags` đếm cho người soạn). Phiên mở quá 7 ngày → `expired`.
 - **Sau khi nộp, công tắc `showExplanationInExam`** (đọc mỗi lần xem, không chụp lúc nộp):
   - bật → đáp án, lời giải, đúng / sai từng câu, điểm từng phần và ảnh lời giải của **mọi câu trong lần nộp, kể cả câu bỏ trống** (chủ dự án chốt 2026-12-21);
   - tắt → chỉ điểm tổng và lựa chọn của mình, không đúng / sai từng câu.
 
   Bật lại thì lộ, tắt lại thì ẩn (trang xem lại `get_exam_review`; quiz có luyện tập: thêm kho đáp án `my_revealed_answers`). URL ảnh đã ký trước đó còn hạn tới 1 giờ.
-- **Quiz kín không có kho đáp án** (D-73, migration 034): `my_revealed_answers` luôn trả rỗng dù công tắc bật, `search_content` không trả câu của quiz kín, giao diện không có nút và màn kho. Đáp án chỉ xem được ở trang xem lại từng bài đã nộp. Đề không đáp án (`get_quiz_content` `questions`) vẫn gửi cho người mở được quiz vì cần để làm bài. Với quiz "cả hai", kho theo công tắc (tài khoản: `my_revealed_answers`; khách: dựng từ `get_exam_review` của các phiên còn giữ bí mật) chỉ là luật giao diện vì luyện tập đã cho xem đáp án.
+- **Quiz kín không có kho đáp án** (D-73, migration 034): `my_revealed_answers` luôn trả rỗng dù công tắc bật, `search_content` không trả câu của quiz kín, giao diện không có nút và màn kho. Đáp án chỉ xem được ở trang xem lại từng bài đã nộp. Với quiz "cả hai", kho theo công tắc (tài khoản: `my_revealed_answers`; khách: dựng từ `get_exam_review` của các phiên còn giữ bí mật) chỉ là luật giao diện vì luyện tập đã cho xem đáp án.
 - Quiz kín không ghi `question_stats`, không có câu sai / ôn tập ngắt quãng (các RPC trả rỗng, không lỗi); thống kê câu sai cho người soạn lấy từ `exam_sessions`. Lượt `attempts` của quiz kín không lưu đáp án từng câu (`answers = []`).
 - `delete_my_progress` xoá cả phiên thi của mình nhưng **không** xoá `exam_rate` (không reset được giới hạn).
 - Khách mất bí mật (xoá dữ liệu trình duyệt) hoặc mất phiên ẩn danh ở không gian mật khẩu thì mất trang xem lại. **Mọi phiên khách (đã nộp hay chưa) bị xoá 12 giờ sau khi tạo** (`guest_keep_h`, chủ dự án chốt và duyệt 2026-12-22, D-57; đề xuất 023b xoá sau 180 ngày vẫn bị từ chối); sau đó trang xem lại / ngân hàng của khách báo `not_found` và bản lưu trên máy cũng bỏ (hết hạn 12 giờ sau lúc nộp (giờ server)). Job `studyvault-prune-exams` chạy mỗi giờ (phút 40): xoá phiên khách > 12 giờ, phiên tài khoản dở > 30 ngày, bộ đếm > 2 ngày; phiên tài khoản đã nộp không đụng.

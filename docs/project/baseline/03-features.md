@@ -41,7 +41,7 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-30 | Màn thiết lập: chọn phần (một/nhiều/tất cả), chế độ, số câu (20/40/50/60/100/tất cả, hoặc tự nhập), khoảng câu, thời gian, trộn câu, trộn phương án | M | 2 |
 | F-31 | Chế độ **Luyện tập**: chọn là biết đúng/sai, hiện giải thích, bỏ qua được | M | 2 |
 | F-32 | Chế độ **Thi thử**: đếm giờ, nộp bài, tự nộp khi hết giờ | M | 2 |
-| F-32b | **Thi chấm ở server** (D-51): quiz chỉ thi không gửi đáp án tới trình duyệt trước khi nộp; sau khi nộp đáp án + lời giải mọi câu của lần nộp chỉ hiện khi người soạn bật công tắc (tắt: chỉ điểm và lựa chọn của mình); chỉ tài khoản được thi theo mặc định; giới hạn số lần thi; nộp được khi mạng chập chờn (giữ bài, gửi lại) | M | 6 (batch E) |
+| F-32b | **Thi chấm ở server** (D-51): quiz chỉ thi không gửi đáp án tới trình duyệt trước khi nộp; sau khi nộp đáp án + lời giải mọi câu của lần nộp chỉ hiện khi người soạn bật công tắc (tắt: chỉ điểm và lựa chọn của mình); chỉ tài khoản được thi theo mặc định; giới hạn số lần thi; nộp được khi mạng chập chờn (giữ bài, gửi lại). Đề chỉ giao khi bấm Bắt đầu, lúc đó phải có mạng (D-74) | M | 6 (batch E) |
 | F-32c | **Đề thi PDF** (D-53): người học đọc file PDF của đề cạnh phiếu trả lời (ô tròn theo số câu), server chấm | S | 6 (batch E) |
 | F-33 | Không trộn phương án ở câu có `lockOptions` (ví dụ "Tất cả đều đúng") | M | 2 |
 | F-34 | Đánh dấu câu (⚑), lưới điều hướng câu (đã làm / đánh dấu / hiện tại) | M | 2 |
