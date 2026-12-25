@@ -184,8 +184,8 @@ Tìm cho hết: `git grep -n "daongochuy.qzz.io"` trong từng repo. Thứ tự:
 | Phần | Trạng thái |
 | --- | --- |
 | Giải mã và khôi phục bản thật từ R2 vào Postgres trống, quay lui khi lỗi | Đã thử 2026-12-23 |
-| HTTP/2 và BBR (4C) trên VPS đang chạy | Đã thử 2026-12-24; chưa thử reboot |
-| Lớp chặn cổng stack test (README §1.9) trên VPS đang chạy | Đã thử 2026-12-25 (IPv4, IPv6); chưa thử reboot |
+| HTTP/2 và BBR (4C) trên VPS đang chạy | Đã thử 2026-12-24, reboot 2026-12-25 |
+| Lớp chặn cổng stack test (README §1.9) trên VPS đang chạy | Đã thử 2026-12-25 (IPv4, IPv6, reboot) |
 | Làm trọn mục 2 → 5 trên một VPS khác | **Chưa** |
 
 Lần đầu làm thật, gặp chỗ nào sai thì sửa thẳng vào file này.
