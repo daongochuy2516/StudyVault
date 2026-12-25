@@ -54,6 +54,7 @@ Ubuntu 24.04, ≥ 4 vCPU, ≥ 8 GB RAM, ≥ 40 GB trống, user `ubuntu` có sud
 
 5. Bật lớp phủ và chạy: README §1.4, §1.5. Đợi **mọi** dịch vụ `healthy`: Realtime tạo role riêng ở lần chạy đầu, thiếu role đó thì không khôi phục được.
 6. Kiểm cổng: `sudo ss -tlnp | grep -E ':(8000|8001|8100|5432|6543)\b'` phải toàn `127.0.0.1`.
+7. Có định chạy stack test của Supabase CLI trên máy này thì cài lớp chặn cổng trước: README §1.9.
 
 ### 2.2 Khoá giải mã
 
@@ -184,6 +185,7 @@ Tìm cho hết: `git grep -n "daongochuy.qzz.io"` trong từng repo. Thứ tự:
 | --- | --- |
 | Giải mã và khôi phục bản thật từ R2 vào Postgres trống, quay lui khi lỗi | Đã thử 2026-12-23 |
 | HTTP/2 và BBR (4C) trên VPS đang chạy | Đã thử 2026-12-24; chưa thử reboot |
+| Lớp chặn cổng stack test (README §1.9) trên VPS đang chạy | Đã thử 2026-12-25 (IPv4, IPv6); chưa thử reboot |
 | Làm trọn mục 2 → 5 trên một VPS khác | **Chưa** |
 
 Lần đầu làm thật, gặp chỗ nào sai thì sửa thẳng vào file này.
