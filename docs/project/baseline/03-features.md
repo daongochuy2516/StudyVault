@@ -48,6 +48,7 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | F-35 | Phím tắt: 1–4 / A–D chọn, Enter / → câu tiếp, ← câu trước | M | 2 |
 | F-36 | Màn kết quả: đúng / sai / bỏ trống / thời gian; làm lại câu sai; làm lại đề | M | 2 |
 | F-37 | Xem lại đáp án có lọc Tất cả / Sai / Bỏ trống / Đúng | M | 2 |
+| F-37b | Xem lại mọi bài thi đã nộp trên mọi thiết bị (D-75): danh sách ở trang quiz và trang `/me`, mở từng bài kèm điểm, lựa chọn, và đáp án khi người soạn cho xem; chỉ tài khoản | M | 6 |
 | F-38 | Kho đáp án: Đầy đủ / Chỉ đáp án đúng / Thẻ lật, theo thứ tự gốc, không trộn. Chỉ có ở quiz cho luyện tập (D-73) | M | 2 |
 | F-39 | Nhảy tới câu (Ctrl K), tìm không dấu, tô sáng từ khớp | M | 2 |
 | F-40 | Lưu phiên đang làm, mở lại thì hỏi tiếp tục | M | 2 |
