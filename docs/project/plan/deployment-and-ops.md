@@ -60,7 +60,7 @@ PWA (P6-20, D-40): `/sw.js`, `/registerSW.js`, `/manifest.webmanifest` đặt `C
 Bản self-host không có trang cài đặt Auth: mọi thứ nằm trong `.env` và lớp phủ `supabase/selfhost/docker-compose.studyvault.yml`. Bảng đầy đủ ở `supabase/README.md` §3. Tóm tắt:
 
 - Email bật, **Anonymous sign-ins bật**; **giữ bật** đăng ký mới (`DISABLE_SIGNUP=false`; tắt là hỏng cả đăng nhập ẩn danh lẫn đăng ký bằng mã mời; hàng rào là trigger, xem [04 §6.1](../baseline/04-access-control.md#61-đăng-ký-bằng-mã-mời-d-18)); **bật** xác nhận email (`ENABLE_EMAIL_AUTOCONFIRM=false`, D-48); mật khẩu ≥ 8; Captcha Turnstile bật.
-- SMTP: Resend, đã bật từ 2026-12-22 (§3.4).
+- Gửi thư: Resend, bật từ 2026-12-22 (§3.4); từ 2026-12-25 đi qua HTTP API thay cho SMTP (D-72).
 - `SITE_URL` = `https://studyvault.daongochuy.qzz.io` (tên miền frontend, D-25); `ADDITIONAL_REDIRECT_URLS` thêm `http://localhost:5173/**` và `https://studyvault-441.netlify.app/**`. **Không** thêm mẫu Deploy Preview (`deploy-preview-*`): repo frontend công khai, nếu site nối Git và build PR từ fork thì GoTrue sẽ chuyển token của link mời / đặt lại mật khẩu tới trang của người ngoài (chiếm tài khoản, kể cả admin). Bản `.env` trên VPS trước đây có mẫu này: gỡ trước khi bật SMTP (D-48). Nối Netlify với GitHub thì tắt build PR từ fork hoặc bắt duyệt.
 - Extensions: `pgcrypto`, `pg_cron` (bật trong `001_init.sql`), `unaccent` (Phase 6).
 - File: Cloudflare R2 dưới tiền tố `studyvault/` (D-28, [04 §5](../baseline/04-access-control.md#5-file-cloudflare-r2-d-28)). Không tạo bucket Supabase Storage. Khoá R2 nằm trong `.env` trên VPS (`STUDYVAULT_R2_*`) và trong secret của Worker `studyvault-files`; cách cài ở `supabase/README.md` §4.
