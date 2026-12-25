@@ -21,7 +21,7 @@ Mỗi tính năng có mã `F-xx` và phase dự kiến. Phase lấy theo [roadma
 
 | Mã | Tính năng | Ưu tiên | Phase |
 | --- | --- | --- | --- |
-| F-10 | CRUD không gian: slug, tiêu đề, mô tả (Markdown), ảnh bìa, màu nhấn, biểu tượng | M | 1 |
+| F-10 | CRUD không gian: slug, tiêu đề, mô tả (Markdown), ảnh bìa (ảnh tĩnh thu nhỏ thành WebP; GIF giữ nguyên, ≤ 3 MB), màu nhấn, biểu tượng | M | 1 |
 | F-11 | Trạng thái `draft` / `published`; nháp chỉ admin (và editor được giao) thấy | M | 1 |
 | F-12 | Mức truy cập `public` / `password` / `members` / `private`, cờ `listed` (hiện ở trang chủ hay không) | M | 1 |
 | F-13 | Đặt / đổi / gỡ mật khẩu; thời hạn quyền mở khoá (mặc định 30 ngày) | M | 1 |
