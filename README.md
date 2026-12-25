@@ -26,14 +26,25 @@ Sửa code thì commit và push trong submodule trước, rồi ở repo này `g
 
 ## Chạy local
 
-Cần Node 22 trở lên.
+Chạy toàn bộ (database, Auth, Edge Functions) trên máy mình, không cần VPS. Cần Node 22 trở lên và Docker.
 
 ```bash
-cd frontend
+cd backend
+npm ci
+npx supabase start    # dựng database, tự chạy mọi migration rồi nạp dữ liệu mẫu (supabase/seed.sql)
+npx supabase status   # lấy API URL và publishable key
+
+cd ../frontend
 npm ci
 cp .env.example .env.local   # điền VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev                  # http://localhost:5173
 ```
+
+- Tài khoản mẫu: `admin@studyvault.test` / `Matkhau123!` (các tài khoản khác và mã mời: đầu file `backend/supabase/seed.sql`).
+- Dựng lại database từ đầu: `npx supabase db reset` trong `backend/`.
+- Tải file lên (PDF, ảnh) cần Cloudflare R2 và Worker `files`; chưa cấu hình thì phần này báo lỗi, các phần khác vẫn dùng được.
+- Supabase local mở cổng 54320–54329 với mật khẩu mặc định. Đừng chạy trên máy có IP công khai nếu chưa chặn các cổng này.
+- Muốn đọc toàn bộ cấu trúc database trong một file: [`backend/supabase/schema.sql`](https://github.com/daongochuy2516/StudyVault-backend/blob/main/supabase/schema.sql).
 
 Lệnh chi tiết: [frontend/README.md](frontend/README.md), [backend/README.md](backend/README.md).
 
@@ -51,3 +62,7 @@ Trong `frontend/`: `npm run deploy` dựng bản production rồi đưa lên Clo
 
 - [Baseline](docs/project/baseline/00-index.md): sản phẩm, phân quyền, kiến trúc, dữ liệu, định dạng nội dung, trợ lý AI, giao diện, bảo mật, quy ước.
 - [Kế hoạch](docs/project/plan/00-roadmap.md): roadmap, Phase 0 → 7, test, triển khai, chuyển nội dung cũ, rủi ro, backlog.
+
+## Giấy phép
+
+[MIT](LICENSE). Dùng, sửa, fork thoải mái, miễn là giữ nguyên dòng bản quyền và nội dung giấy phép.
