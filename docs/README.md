@@ -4,7 +4,8 @@
 docs/
 └─ project/
    ├─ baseline/   sản phẩm cần làm và cách làm về mặt kỹ thuật (chốt trước khi code)
-   └─ plan/       kế hoạch thực hiện: roadmap, từng phase, test, vận hành, rủi ro
+   ├─ plan/       kế hoạch thực hiện: roadmap, từng phase, test, vận hành, rủi ro
+   └─ examexmode/ Thi thật (chống gian lận) và đồng bộ bài làm qua WebSocket: plan tạm gác, làm sau
 ```
 
 | Bắt đầu từ | Để |
