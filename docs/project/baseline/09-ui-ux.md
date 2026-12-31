@@ -20,7 +20,7 @@
 | `/auth/confirm` | Xác nhận trước khi dùng link trong thư (10 §4b, D-58) | Ai có link | `?token_hash=…&type=…&email=…&next=…` xoá khỏi URL ngay; hiện rõ email đích (thiếu `email` → "Liên kết không dùng được"); chỉ gọi `verifyOtp` khi bấm nút; email của tài khoản vừa đăng nhập khác email đích → đăng xuất ngay, báo lỗi; đang đăng nhập tài khoản khác → hiện tài khoản đó, "Đăng xuất và tiếp tục" hoặc huỷ; xong thì recovery → `/reset-password` (người được mời: `/welcome`), invite → `/welcome`, magiclink / signup → `next` (chỉ đường dẫn cùng origin) hoặc `/`; link hết hạn / đã dùng → báo rõ. Cờ `VITE_EMAIL_AUTH_ENABLED` tắt: chỉ báo chưa bật |
 | `/reset-password` | Đặt lại mật khẩu | Ai có link | Tới từ `/auth/confirm` sau khi dùng link recovery; hai ô mật khẩu mới; không có phiên → "Liên kết không dùng được" + nút gửi link mới (link hết hạn / đã dùng báo ngay ở `/auth/confirm`); đang đăng nhập bình thường (không qua link) → chỉ trỏ sang `/account` |
 | `/welcome` | Chào mừng người được mời qua email: bắt đặt mật khẩu (D-48) | Ai có link | Tới từ `/auth/confirm` sau khi dùng link recovery do admin gửi (`admin-users` `invite` / `send-link`); tải lại giữa chừng vẫn còn form (`/auth/confirm` ghi 1 giờ trong `sessionStorage`, kèm uid); không có phiên → nhờ admin gửi lại. Tài khoản còn `sv_welcome` (chưa đặt mật khẩu) đi trang nào cũng bị đưa về đây (`PasswordSetupGuard`, trừ `/reset-password` và `/auth/confirm`) |
-| `/account` | Tên hiển thị, đổi mật khẩu, theme | Tài khoản | |
+| `/account` | Tên hiển thị, đổi mật khẩu, theme, hình nền | Tài khoản | |
 | `/me` | Tiến độ của tôi | Tài khoản | Phase 5 |
 | `/s/:spaceSlug` | Trang không gian hoặc trang khoá | Theo quyền | |
 | `/s/:spaceSlug/:itemSlug` | Trình xem mục | Theo quyền | Quiz có thêm `?view=setup\|play\|result\|answers` |
@@ -169,6 +169,7 @@ Mang từ shiftboard sang (viết lại gọn, không copy nguyên):
 - Bo góc (D-63): 2–6px, đặt bằng `--radius-*` ở `:root` nên cứ dùng `rounded-md` / `lg` / `2xl`. `rounded-full` chỉ cho thứ vốn tròn (avatar, radio, công tắc, thanh tiến độ, chấm màu, số bước), không dùng cho chip hay huy hiệu.
 - Script chống nháy `public/theme-init.js`, nạp đồng bộ trong `<head>` của `index.html`, đọc `localStorage['sv.theme']` trước khi React chạy. Là file ngoài chứ không inline vì CSP chặn script inline.
 - Màu đúng / sai trong quiz phải phân biệt được cả khi mù màu: kèm icon ✓ / ✗, không chỉ dựa vào xanh/đỏ.
+- Hình nền (D-78, `src/features/wallpaper/`): mở từ menu của nút giao diện trên header (mục "Hình nền…") hoặc `/account`. `WallpaperLayer` là lớp cố định dưới mọi nội dung: ảnh, rồi lớp `--bg` phủ lên theo độ phủ. Khi đang hiện thì `<html>` có `data-wallpaper`, `--muted` đậm hơn để chữ phụ đạt AA ở độ phủ mặc định. Thanh dính cần nền thì dùng `in-data-wallpaper:` để chuyển sang nền trong mờ thay vì mảng đặc. Không in ra giấy.
 
 ## 6. Chữ và ngôn ngữ
 

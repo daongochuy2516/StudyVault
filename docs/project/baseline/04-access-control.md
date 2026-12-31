@@ -146,6 +146,7 @@ Khách gõ mật khẩu ở trang khoá
 | `profiles` | ❌ | ❌ | của mình | của mình | ✅ |
 | Lượt làm bài, tiến độ (Phase 5) | ❌ | ❌ | của mình | của mình; thống kê **tổng hợp** của quiz 🗂, không thấy từng người làm (D-36) | ✅ từng người (D-20) |
 | `annotations`: dấu trang, tô sáng, ghi chú (Phase 6) | ❌ (khách lưu trên máy) | ❌ | của mình, chỉ khi còn xem được mục | như thành viên | của mình; **không** đọc của người khác (D-39) |
+| `user_wallpapers`, `wallpaper_prefs`: hình nền (040, D-78) | ❌ (khách lưu trên máy) | ❌ | của mình | của mình | của mình; **không** đọc của người khác |
 | `invite_codes`, `invite_redemptions` | ❌ | ❌ | ❌ | ❌ | ✅ |
 | `site_settings` công khai (tên, mô tả) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Cột `questions.answer`, `questions.explanation_md` (023) | ❌ (thu quyền cột; chỉ qua RPC) | ❌ | ❌ | ❌ (người sửa được đọc qua `get_quiz_content('edit')` / `get_quiz`) | ❌ (như editor) |
@@ -190,6 +191,7 @@ File không nằm trong Supabase Storage mà trên bucket R2 của chủ dự á
 | --- | --- | --- | --- | --- |
 | `content` | Không | `studyvault/content/{space_id}/{item_id}/{uuid}-{tên-file}` (ảnh dùng chung của không gian: `.../{space_id}/_shared/...`) | `can_view_item` (hoặc `can_view_space` với `_shared`), qua `readable_content_objects` | `can_write_content_object` (= `can_edit_space`); xoá: `can_delete_content_object` (cho dọn file của mục / không gian đã xoá) |
 | `public` | Có | `studyvault/public/covers/{space_id}/...`, `studyvault/public/site/...` | Mọi người | `can_write_public_media` (admin / `can_edit_space`) |
+| `wallpaper` (040, D-78) | Không | `studyvault/content/_wallpapers/{user_id}/{1..5}` | `can_read_wallpaper` (chỉ chính chủ), qua `sign-download` với `area: 'wallpaper'`, tối đa 5 đường dẫn | `can_write_wallpaper` (chính chủ, ô còn trống); xoá: `can_read_wallpaper`. Admin không đọc, không xoá được; xoá tài khoản thì Edge Function `admin-users` xoá 5 key đó |
 
 - Quyền vẫn quyết ở Postgres: Edge Function `files` gọi các hàm trên bằng JWT của người dùng (không dùng `service_role` để kiểm quyền), được `true` mới ký URL presigned bằng khoá R2 (biến môi trường của function, không bao giờ tới trình duyệt).
 - Đọc file riêng tư: `files` action `sign-download` nhận tối đa 200 đường dẫn, trả URL hạn 1 giờ. Đẩy file: `sign-upload` trả URL PUT hạn 10 phút, đã khoá `Content-Type` và kiểm kích thước. Xoá: `delete`.

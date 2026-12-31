@@ -134,6 +134,7 @@ Form → mutation hook → api/*.ts → supabase → Postgres (RLS + trigger)
 | Phiên làm quiz đang dở | `sessionStorage` / `localStorage` có namespace `sv:quiz:{itemId}` |
 | Tiến độ của khách (câu sai, cài đặt) | `localStorage` `sv:progress:v1`, xuất/nhập JSON được |
 | Theme | `localStorage` `sv.theme` + script chống nháy trong `index.html` |
+| Hình nền (D-78) | Thành viên: `user_wallpapers` / `wallpaper_prefs` + file R2, bản nhớ `sv.wallpaper.account` + Cache API `sv-wallpapers`. Khách: `localStorage` `sv.wallpaper.guest`, `sv.wallpaper.guest.image` |
 
 ## 5. Cây provider
 

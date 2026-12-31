@@ -387,6 +387,25 @@ RLS: select / insert / update khi `user_id = (select auth.uid())` + `is_account(
 
 Không thêm migration, dùng bảng `annotations` của 014. Client tự sinh `id` (cập nhật lạc quan, không chờ server trả id). Tô sáng không ghi chú là `kind = 'highlight'`, có ghi chú là `'note'` (thêm / xoá ghi chú đổi qua lại; nét vẽ giữ `'ink'`). Bài học: anchor `{ heading?, quote, prefix, suffix, offset }` (offset tính trên chữ của bài đã gộp khoảng trắng). PDF tô sáng: `{ page, rects, quote? }`; nét vẽ: anchor `{ page }`, `ink = { v: 1, width (0.0005..0.05, theo bề rộng trang), points: [[x, y], …] (1..8000 điểm, 0..1, 4 chữ số thập phân) }`; client tính kích thước theo `ink::text` của Postgres (có dấu cách sau `,` và `:`) để không vượt 65 536 byte. Anchor cũng vậy (`fitAnchor`, trong `parseReaderAnnotation`, đường ghi của mọi dòng): bỏ surrogate lẻ (jsonb từ chối, 22P02), cả anchor ≤ 4096 byte của `anchor::text` (CJK / chữ có dấu 3 byte mỗi ký tự: trích dẫn 1000 ký tự + 50 khung PDF vượt); thừa thì bài học bỏ `prefix`, `suffix`, rồi `heading`, cuối cùng mới cắt `quote`; PDF cắt `quote` (chỉ để hiển thị) và thêm "…". Khách: localStorage `sv:annot:v1:guest:<itemId>` (cùng schema zod với dòng server, ≤ 500 mỗi mục); chuyển vào tài khoản là insert nhiều dòng một lần (id mới) rồi xoá bản trên máy. Trang /me đọc `my_annotations(null, ['highlight','note'])` rồi select `items` (RLS) lấy tên mục / không gian theo lô 100 id.
 
+## 6c. Hình nền của tài khoản (Phase 6, 040, D-78)
+
+### `user_wallpapers`
+
+| Cột | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `id` | `uuid`, khoá chính | Đổi mỗi lần thêm ảnh; frontend dùng làm khoá cache của nội dung ảnh |
+| `user_id` | `uuid` → `profiles`, cascade | |
+| `slot` | `smallint` 1 đến 5 | `unique (user_id, slot)`: tối đa 5 ảnh mỗi tài khoản. File trên R2 ở `{user_id}/{slot}` |
+| `mime` | `text` | `image/webp` hoặc `image/jpeg` |
+| `size_bytes` | `int` | Tối đa 3 MiB |
+| `created_at` | `timestamptz` | |
+
+### `wallpaper_prefs`
+
+Một dòng mỗi tài khoản: `user_id` (khoá chính), `active_id` (ảnh đang dùng, `null` = không dùng; xoá ảnh thì về `null`), `cover` (30 đến 95, mặc định 75), `blur` (0 đến 20, mặc định 0), `updated_at`. Chưa có dòng thì dùng mặc định.
+
+RLS: chỉ đọc dòng của mình, `is_account()`; không vai trò nào ghi thẳng, ghi qua RPC ở §8. Thêm ảnh: tải file lên trước rồi `add_wallpaper`. Xoá: hỏi lại danh sách, xoá file, rồi `remove_wallpaper` (nhả ô sau cùng để không xoá nhầm ảnh mới của máy khác).
+
 ## 7. Nhật ký (Phase 6)
 
 ### `audit_logs`
@@ -534,6 +553,9 @@ Mọi bảng dưới đây bật RLS, không có policy và không cấp quyền
 | `undo_import_run(p_run_id, p_force = false)` (P6-07, 012) | `can_edit_item` | Hoàn tác lần mới nhất chưa hoàn tác; lỗi `not_latest` / `already_undone` / `not_undoable` / `stale` (gửi lại `p_force = true`) / `undo_conflict`; trả `{ restored, deleted, reinserted }` |
 | `my_annotations(p_item_id, p_kinds)` (P6-17) | `is_account()` | Dòng `annotations` của tôi ở một mục hoặc mọi mục (null), lọc loại (null = mọi loại; mảng rỗng / loại lạ = `invalid_input`, detail `kinds`), chỉ mục còn xem được (không xem được / không tồn tại → `[]`): `[{ id, item_id, kind, anchor, color, label, note_md, ink, created_at, updated_at }]`, cũ trước. Đường đọc chính (trình đọc, xuất dữ liệu): kiểm quyền một lần mỗi mục |
 | `delete_my_annotations(p_item_id, p_kinds)` (P6-17) | `is_account()` | Xoá dòng `annotations` của tôi: một mục hoặc tất cả (null), lọc loại (null = mọi loại; mảng rỗng / loại lạ = `invalid_input`, detail `kinds`); xoá được cả dòng đã ẩn vì mất quyền; trả số dòng đã xoá |
+| `my_wallpapers()` (P6-47, 040) | `is_account()` | `{ wallpapers: [{ id, slot }], active_id, cover, blur }`. Ba RPC dưới trả cùng dạng này, là trạng thái mới |
+| `add_wallpaper(p_slot, p_mime, p_size_bytes)` / `remove_wallpaper(p_id)` (P6-47) | `is_account()`, của mình | Ghi nhận ảnh vừa tải lên và dùng luôn (lỗi `wallpaper_slot_taken` khi ô đã có ảnh) / gỡ ảnh (id lạ: không lỗi) |
+| `set_wallpaper_prefs(p_active_id, p_cover, p_blur)` (P6-47) | `is_account()`, ảnh của mình | Đổi ảnh đang dùng, độ phủ, độ mờ; lỗi `not_found`, `invalid_input` |
 | `trash_space(p_space_id)` / `trash_item(p_item_id)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Đưa vào thùng rác, idempotent, trả mốc xoá hẳn (`deleted_at` + 30 ngày); `trash_item` trong không gian đã trong thùng rác → `space_in_trash` |
 | `restore_space(p_space_id, p_new_slug = null)` / `restore_item(p_item_id, p_new_slug = null)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Khôi phục, trả `{ id, slug }` (mục thêm `space_id`); slug đã bị dùng → `slug_taken`, truyền `p_new_slug`; mục trong không gian đã trong thùng rác → `space_in_trash` |
 | `purge_space(p_space_id)` / `purge_item(p_item_id)` (P6-04, 015) | `can_manage_space` / `can_edit_space` | Chỉ dòng đã trong thùng rác (`not_in_trash`); `purge_item` khi không gian đang trong thùng rác → `space_in_trash`; xoá hẳn (cascade), đưa `item_files` / `assets` (vùng `content`) và ảnh bìa `covers/<space_id>/…` (vùng `public`) vào `storage_gc_queue`; trả mảng đường dẫn |

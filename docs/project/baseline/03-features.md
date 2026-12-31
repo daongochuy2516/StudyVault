@@ -146,6 +146,7 @@ Mục tiêu tối thiểu là **ngang `trietgk1`** (danh sách đối chiếu ch
 | Mã | Tính năng | Ưu tiên | Phase |
 | --- | --- | --- | --- |
 | F-120 | Giao diện sáng / tối / theo máy, không nháy khi tải | M | 1 |
+| F-120b | Hình nền riêng (D-78): thành viên tối đa 5 ảnh lưu trong tài khoản, khách một ảnh trên trình duyệt; chỉnh độ phủ và độ mờ | S | 6 |
 | F-121 | Mobile-first, mốc `sm` 640px, vùng chạm ≥ 44px | M | 1 |
 | F-122 | Thông báo kết quả thao tác (toast) qua một hook chung | M | 1 |
 | F-123 | Mọi chuỗi giao diện qua `t()`; MVP chỉ tiếng Việt | M | 1 |
